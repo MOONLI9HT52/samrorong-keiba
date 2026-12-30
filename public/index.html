@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>삼로롱 경마</title>
+<meta name="claude:search" content="삼로롱 경마의 출마표, 예상, 결과, 리플레이를 보는 경마 정보 사이트. 파란 메뉴의 경마 포털 모양이며 다음 경기 카운트다운, 예상가 랭킹, 말 도감이 있다. 경기를 골라 예상 인을 찍고 지난 경기를 다시 재생한다.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="wrap head">
+    <a class="logo" href="#top"><svg viewBox="0 0 44 28" aria-hidden="true"><path d="M2 26 16 6l5 6 6-10 5 3 8 9-3 5-7-3 2 10z" fill="#2546b4"/><circle cx="32" cy="10" r="1.6" fill="#fff"/></svg><b>삼로롱</b> 경마</a>
+    <form id="find" role="search"><input id="q" type="search" placeholder="말 이름으로 검색" aria-label="말 이름으로 검색"><button>검색</button></form>
+    <a class="ext" href="https://372.ro/stock/race">사암증권 경마장 가기</a>
+  </div>
+  <nav><div class="wrap" id="nav"></div></nav>
+</header>
+<div class="strip"><div class="wrap" id="strip"></div></div>
+<main id="main"><p class="wrap load">경기 데이터를 불러오고 있어요.</p></main>
+<footer><div class="wrap">
+  <p><b>삼로롱 경마</b>는 사암증권의 삼로롱 경마 데이터를 정리한 비공식 팬 사이트예요.</p>
+  <p id="stamp"></p>
+  <p>예상가는 실제 사람이 아니라 정해진 계산식이에요. 배당과 회수율은 게임 안의 가상 수치예요.</p>
+</div></footer>
+<script src="horses.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

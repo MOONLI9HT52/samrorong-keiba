@@ -1,0 +1,226 @@
+{
+const $ = (s, el = document) => el.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const WX = { sunny: '맑음', cloudy: '흐림', rain: '비', snow: '눈' }, GD = { firm: '좋음', good: '조금 무거움', soft: '무거움', heavy: '매우 무거움' };
+const EV = { late: '출발 늦음', struggle: '고전', event: '돌발 행동', jostle: '몸싸움', skill: '필살기', out: '이탈(실격)', storm: '필살기 대방출', spurt: '스퍼트', duel: '경합', climb: '언덕 오르막', tired: '지침', dash: '대시', bump: '부딪힘', turn: '방향 전환', flip: '뒤집힘', coins: '동전 뿌리기' };
+const PROB = { S: .9, A: .75, B: .6, C: .45, D: .3, E: .15 }, GP = { S: 6, A: 5, B: 4, C: 3, D: 2, E: 1, F: 0 };
+const MARKS = ['◎', '○', '▲', '△'], GOAL = 20000;
+let races = [], updatedAt = 0, view = null, sort = 'gate', stopReplay = () => {};
+let marks = {}; try { marks = JSON.parse(localStorage.getItem('samrorong-marks')) || {}; } catch {}
+
+/* ---------- 계산 ---------- */
+const kst = ms => new Date(ms + 9 * 36e5), two = n => String(n).padStart(2, '0');
+const time = r => { const d = kst(r.startAtMs); return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`; };
+const day = r => { const d = kst(r.startAtMs); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${'일월화수목금토'[d.getUTCDay()]})`; };
+const regular = r => [0, 1, 3, 5].includes(kst(r.startAtMs).getUTCDay()) && ['14:00', '18:00'].includes(time(r));
+const title = r => regular(r) ? '정규 경기' : '시범 경기';
+const course = r => `${WX[r.course?.weather] || '날씨 미정'} · 주로 ${GD[r.course?.ground] || '미정'}`;
+const name = h => (HORSES[h.key] || [h.key])[0], style = h => (HORSES[h.key] || [])[1] || '';
+const act = h => h.ch && !['normal', 'black', 'white'].includes(h.key) ? 1 - (1 - (PROB[h.ch] || 0)) ** 2 : null;
+const done = r => r.status === 'settled' && r.result;
+const state = r => r.status === 'cancelled' ? '취소' : done(r) ? '결과 확정' : Date.now() >= r.startAtMs ? '결과 대기' : Date.now() >= r.closeAtMs ? '마감' : '발주 전';
+function prep(list) {
+  const n = {};
+  for (const r of list) {
+    n[r.raceDate] = r.no = (n[r.raceDate] || 0) + 1;
+    r.lineup.forEach((h, i) => { h.gate = i + 1; h.win = h.winPpm / 1e4; h.odds = h.oddsX100 / 100; });
+    [...r.lineup].sort((a, b) => b.winPpm - a.winPpm || a.gate - b.gate).forEach((h, i) => h.pop = i + 1);
+    if (done(r)) r.lineup.forEach(h => { h.dq = r.result.dq.includes(h.id); h.rank = r.result.winners.includes(h.id) ? 1 : r.result.order.indexOf(h.id) + 1; h.sec = r.result.finish[h.id]; });
+  }
+  return list;
+}
+const power = h => (GP[h.sp] ?? 0) * 1.4 + (GP[h.st] ?? 0) + (act(h) ?? .5) * 3 + h.cond * .6;
+const TIPS = [
+  { id: 'data', name: '승률박사', kind: '데이터파', key: 'office', how: '공개된 예상 승률이 높은 순서로 고릅니다.', f: h => h.win },
+  { id: 'power', name: '등급감정사', kind: '능력파', key: 'veteran', how: '스피드 1.4배, 스태미나, 필살기 발동 확률, 컨디션을 점수로 더합니다.', f: power },
+  { id: 'cond', name: '조교요정', kind: '컨디션파', key: 'effort', how: '컨디션이 좋은 말부터 고르고, 같으면 능력 점수를 봅니다.', f: h => h.cond * 100 + power(h) },
+  { id: 'upset', name: '한방인생', kind: '이변파', key: 'electric', how: '배당 8배 이상인 말 가운데 승률이 높은 순서로 고릅니다.', f: h => (h.odds >= 8 ? 1000 : 0) + h.win },
+];
+const picks = (t, r) => [...r.lineup].sort((a, b) => t.f(b) - t.f(a) || a.gate - b.gate).slice(0, 4);
+const record = t => {
+  const s = { n: 0, win: 0, top: 0, back: 0 };
+  for (const r of races.filter(done)) { const h = picks(t, r)[0]; s.n++; if (h.rank === 1) { s.win++; s.back += h.odds; } if (h.rank <= 3 && !h.dq) s.top++; }
+  return s;
+};
+const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '-';
+const nextRace = () => races.find(r => !['cancelled', 'settled'].includes(r.status) && r.startAtMs > Date.now());
+const latest = () => races.filter(done).at(-1);
+const byGate = (r, n) => r.lineup.find(h => h.gate === n);
+const winnerOf = r => r.lineup.find(h => h.rank === 1);
+
+/* ---------- 조각 ---------- */
+const badge = gate => { const [bg, fg] = FRAME[frameOf(gate) - 1]; return `<span class="f" style="background:${bg};color:${fg}">${gate}</span>`; };
+const grade = g => `<span class="g g${esc(g || '')}">${esc(g || '-')}</span>`;
+const cond = n => `<span class="cond" role="img" aria-label="컨디션 5점 중 ${+n}점"><b>${'●'.repeat(n)}</b>${'●'.repeat(5 - n)}</span>`;
+const cell = h => `<td class="name"><a href="#horse-${esc(h.key)}">${horse(h.key, h.gate)}<span><b>${esc(name(h))}</b><small>${esc(style(h))}</small></span></a></td>`;
+const ticket = list => `<div class="ticket">${list.map((h, i) => `<div>${MARKS[i]} <b>${h.gate}</b> ${esc(name(h))}</div>`).join('')}</div>`;
+function scene(r) {
+  const hs = [...r.lineup].sort((a, b) => a.pop - b.pop).slice(0, 5);
+  const pos = [[590, 176, 2], [400, 158, 1.8], [225, 180, 1.9], [745, 145, 1.5], [60, 150, 1.6]];
+  const crowd = Array.from({ length: 150 }, (_, i) => `<circle cx="${(i % 50) * 18 + (i / 50 | 0) * 6 + 4}" cy="${92 + (i / 50 | 0) * 17 + (i * 7) % 5}" r="4" fill="${['#f7d9b8', '#e25b5b', '#fff', '#4b6fd1', '#ffd34d'][i * i % 7 % 5]}"/>`).join('');
+  return `<svg viewBox="0 0 900 440" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#5db7ea"/><stop offset="1" stop-color="#d5f0fb"/></linearGradient><linearGradient id="turf" x2="0" y2="1"><stop stop-color="#7cc05f"/><stop offset="1" stop-color="#3f8f3b"/></linearGradient></defs>
+<rect width="900" height="200" fill="url(#sky)"/><path d="M0 40h900l-30-26H30z" fill="#e9eef5"/><path d="M0 40h900v10H0z" fill="#b8c3d3"/><rect y="78" width="900" height="70" fill="#56617a"/>${crowd}
+<path d="M120 50v90M330 50v90M560 50v90M780 50v90" stroke="#dfe5ee" stroke-width="7"/><path d="M0 146h900v34H0z" fill="#2f7a3a"/><rect y="176" width="900" height="264" fill="url(#turf)"/>
+<path d="M0 205h900M0 260h900M0 330h900" stroke="#ffffff22" stroke-width="16"/><path d="M0 184h900" stroke="#fff" stroke-width="6"/><path d="${Array.from({ length: 16 }, (_, i) => `M${i * 60 + 10} 184v22`).join('')}" stroke="#fff" stroke-width="4"/>
+${hs.map((h, i) => [h, pos[i]]).sort((a, b) => a[1][1] - b[1][1]).map(([h, [x, y, s]]) => `<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="50" cy="66" rx="38" ry="5" fill="#1d4d2566"/>${horseBody(h.key, h.gate, true)}</g>`).join('')}</svg>`;
+}
+const raceLink = r => `<a href="#race-${r.id}" class="${state(r) === '취소' ? 'off' : ''} ${view?.id === r.id ? 'on' : ''}"><b>${r.no}R</b> ${time(r)}<small>${state(r)}</small></a>`;
+
+/* ---------- 화면 ---------- */
+function home() {
+  const next = nextRace(), r = next || latest() || races.at(-1);
+  if (!r) return '<p class="wrap load">아직 기록된 경기가 없어요.</p>';
+  const last = latest(), fav = [...r.lineup].sort((a, b) => a.pop - b.pop), others = races.filter(x => x !== r && state(x) === '발주 전').slice(0, 4);
+  const mine = races.filter(x => done(x) && Object.values(marks[x.id] || {}).includes('◎')), mineHit = mine.filter(x => marks[x.id][winnerOf(x)?.gate] === '◎').length;
+  const tips = TIPS.map(t => ({ t, s: record(t) }));
+  const board = (head, val, order) => `<div><h3>${head}</h3><ol>${[...tips].sort((a, b) => order(b.s) - order(a.s)).slice(0, 3).map(({ t, s }) => `<li><a href="#tips"><i>${1 + tips.filter(x => order(x.s) > order(s)).length}</i><b>${t.name}</b><em>${val(s)}</em></a></li>`).join('')}</ol></div>`;
+  return `<div class="heroband"><div class="wrap cols"><div>
+<a class="hero" href="#race-${r.id}">${scene(r)}<div class="cap"><div><h1>${day(r)} ${r.no}R ${title(r)}</h1><p>${time(r)} 발주 · ${course(r)} · ${r.lineup.length}마리</p></div><div class="count">${next ? `<small>발주까지</small><span data-count="${r.startAtMs}"></span>` : `<small>경기 상태</small>${state(r)}`}</div></div></a>
+${last ? `<div class="ticker"><b>결과 속보</b><a href="#race-${last.id}-result">${day(last)} ${last.no}R 1착 ${winnerOf(last).gate}번 ${esc(name(winnerOf(last)))}, 단승 ${winnerOf(last).odds.toFixed(1)}배</a></div>` : ''}</div>
+<aside class="box"><h2>나의 예상 기록</h2><div><div class="row"><span>◎ 적중</span><span class="big">${mineHit}<small style="font-size:15px"> / ${mine.length}경기</small></span></div>
+<div class="row"><span>인을 찍은 경기</span><b>${Object.values(marks).filter(m => Object.keys(m).length).length}경기</b></div><p class="note">출마표에서 ◎○▲△를 찍으면 이 브라우저에 저장되고, 결과가 나오면 자동으로 채점돼요.</p><p style="margin-top:12px"><a class="btn b" href="#race-${r.id}" style="width:100%">${next ? '다음 경기 예상하기' : '경기 보기'}</a></p></div></aside></div></div>
+<div class="wrap cols"><div>
+<section><h2>주목 레이스</h2><div class="panel"><div class="feat"><div class="pic">${horse(fav[0].key, fav[0].gate)}<b>1번 인기 ${esc(name(fav[0]))}</b></div><div class="in"><h3>${r.no}R ${title(r)} 단승 배당</h3><table class="odds">${fav.slice(0, 4).map(h => `<tr><td>${h.pop}번 인기</td><td><b>${esc(name(h))}</b></td><td>${h.odds.toFixed(1)}배</td></tr>`).join('')}</table><p style="margin-top:10px"><a class="btn" href="#race-${r.id}-tips">예상가 4명의 예상 보기</a></p></div></div>
+${others.length ? `<div class="mini">${others.map(x => `<a href="#race-${x.id}"><b>${x.no}R ${title(x)}</b><br>${day(x)} ${time(x)} · ${esc(name(x.lineup.find(h => h.pop === 1)))} ${x.lineup.find(h => h.pop === 1).odds.toFixed(1)}배</a>`).join('')}</div>` : ''}</div></section>
+<section><h2>지난 레이스 적중 정보</h2><div class="panel">${races.filter(done).slice(-3).reverse().map(hitCard).join('') || '아직 끝난 경기가 없어요.'}</div></section>
+<section><h2>예상가 랭킹</h2><div class="rank">${board('단승 회수율', s => pct(s.back, s.n), s => s.back / (s.n || 1))}${board('◎ 1착 적중', s => `${s.win} / ${s.n}`, s => s.win)}${board('◎ 3착 이내', s => `${s.top} / ${s.n}`, s => s.top)}</div><p class="note">끝난 ${races.filter(done).length}경기에 같은 계산식을 거꾸로 적용한 성적이에요. 경기 수가 적을 때는 참고만 하세요.</p></section>
+</div><aside><section><h2>주목할 말</h2><div class="box">${fav.slice(0, 5).map(h => `<a class="row" style="padding-inline:12px" href="#horse-${esc(h.key)}">${horse(h.key, h.gate).replace('class="', 'style="width:62px" class="')}<span style="flex:1"><b>${esc(name(h))}</b><br><small>${esc(style(h))} · 컨디션 ${h.cond}</small></span><b class="hot">${h.win.toFixed(1)}%</b></a>`).join('')}</div></section>
+<section><h2>정규 경기 일정</h2><div class="box"><div>월·수·금·일요일<br><b class="big" style="font-size:24px">14:00, 18:00</b><p class="note">12마리가 달리고 명단은 전날 나와요. 마감은 발주 2분 전이에요.</p></div></div></section></aside></div>`;
+}
+function hitCard(r) {
+  const w = winnerOf(r), hits = TIPS.filter(t => picks(t, r)[0] === w), t = hits[0] || TIPS.find(t => picks(t, r).includes(w)) || TIPS[0], p = picks(t, r);
+  return `<div class="hit"><header><span class="r">${r.no}R</span><div style="flex:1"><b>${title(r)}</b><br><small>${day(r)} ${time(r)} · ${course(r)}</small></div><b class="hot">${hits.length ? `${hits.length}명 ◎ 적중` : '◎ 적중 없음'}</b></header><div class="in">${horse(w.key, w.gate)}<div><b style="font-size:18px">1착 ${w.gate}번 ${esc(name(w))}</b><br>${w.pop}번 인기 · 단승 <b class="hot">${w.odds.toFixed(1)}배</b></div><div>${ticket(p)}<small>${t.name}의 예상${hits.includes(t) ? ' (적중)' : ''}</small></div><a class="btn g" href="#race-${r.id}-replay">리플레이</a></div></div>`;
+}
+function racesPage() {
+  const days = [...new Set(races.map(r => r.raceDate))].reverse();
+  return `<div class="wrap">${days.map(d => `<section><h2>${day(races.find(r => r.raceDate === d))}</h2><div class="scroll"><table class="tb"><tr><th>레이스</th><th>발주</th><th>구분</th><th>마장</th><th>상태</th><th>1번 인기 / 1착</th><th></th></tr>${races.filter(r => r.raceDate === d).map(r => { const w = done(r) ? winnerOf(r) : r.lineup.find(h => h.pop === 1); return `<tr><td><span class="r">${r.no}R</span></td><td><b>${time(r)}</b></td><td style="white-space:nowrap">${title(r)}</td><td style="white-space:nowrap">${course(r)}</td><td style="white-space:nowrap">${state(r)}</td><td style="white-space:nowrap">${r.status === 'cancelled' ? esc(r.cancelReason) : `${done(r) ? '1착 ' : ''}${w.gate}번 ${esc(name(w))} ${w.odds.toFixed(1)}배`}</td><td><a class="btn g" style="white-space:nowrap" href="#race-${r.id}${done(r) ? '-result' : ''}">${done(r) ? '결과' : '출마표'}</a></td></tr>`; }).join('')}</table></div></section>`).join('')}</div>`;
+}
+function racePage(r, tab) {
+  const tabs = [['', '출마표'], ['tips', '예상'], ...(done(r) ? [['result', '결과'], ['replay', '리플레이']] : [])];
+  if (!tabs.some(t => t[0] === tab)) tab = '';
+  const body = { '': entry, tips: tipsTab, result: resultTab, replay: () => '<div id="replay"><p class="load">리플레이를 불러오고 있어요.</p></div>' }[tab](r);
+  return `<div class="wrap"><div class="rh"><span class="r">${r.no}R</span><div><h1>${title(r)}</h1><p>${day(r)} ${time(r)} 발주 · ${course(r)} · ${r.lineup.length}마리</p></div><div class="count" style="margin-left:auto">${state(r) === '발주 전' || state(r) === '마감' ? `<small>발주까지</small><span data-count="${r.startAtMs}"></span>` : state(r)}</div></div>${r.cancelReason ? `<p class="note">취소 사유: ${esc(r.cancelReason)}</p>` : ''}
+<div class="tabs">${tabs.map(([k, l]) => `<a class="${k === tab ? 'on' : ''}" href="#race-${r.id}${k && '-' + k}">${l}</a>`).join('')}</div>${body}</div>`;
+}
+function entry(r) {
+  const S = { gate: ['마번순', (a, b) => a.gate - b.gate], pop: ['인기순', (a, b) => a.pop - b.pop], power: ['능력순', (a, b) => power(b) - power(a)], cond: ['컨디션순', (a, b) => b.cond - a.cond || a.pop - b.pop] };
+  const m = marks[r.id] || {}, locked = !['발주 전'].includes(state(r));
+  return `<div class="tools">${Object.entries(S).map(([k, [l]]) => `<button class="chip ${k === sort ? 'on' : ''}" data-sort="${k}">${l}</button>`).join('')}</div>
+<div class="scroll"><table class="tb"><tr><th>마번</th><th class="name">말</th><th>내 예상</th><th>스피드</th><th>스태미나</th><th>필살기</th><th>컨디션</th><th>승률</th><th>단승</th><th>인기</th></tr>${[...r.lineup].sort(S[sort][1]).map(h => `<tr><td>${badge(h.gate)}</td>${cell(h)}<td>${locked ? m[h.gate] || '-' : `<select class="mk" id="mk-${r.id}-${h.gate}" data-mark="${h.gate}" aria-label="${esc(name(h))} 내 예상">${['', ...MARKS].map(x => `<option value="${x}" ${m[h.gate] === x ? 'selected' : ''}>${x || '-'}</option>`).join('')}</select>`}</td><td>${grade(h.sp)}</td><td>${grade(h.st)}</td><td>${grade(h.ch)}${act(h) == null ? '' : `<br><small>${Math.round(act(h) * 100)}%</small>`}</td><td>${cond(h.cond)}</td><td>${h.win.toFixed(1)}%</td><td class="${h.pop <= 3 ? 'hot' : ''}">${h.odds.toFixed(1)}</td><td>${h.pop}</td></tr>`).join('')}</table></div>
+<p class="note">필살기 아래 숫자는 등급으로 계산한 발동 확률이에요. 내 예상은 ◎부터 △까지 한 마리씩, 발주 2분 전까지 찍을 수 있어요.</p>`;
+}
+function tipsTab(r) {
+  const groups = ['도주', '선행', '선입', '추입'].map(s => [s, r.lineup.filter(h => style(h) === s)]), pts = {};
+  TIPS.forEach(t => picks(t, r).forEach((h, i) => pts[h.gate] = (pts[h.gate] || 0) + [5, 3, 2, 1][i]));
+  const all = Object.entries(pts).sort((a, b) => b[1] - a[1]).slice(0, 5), lead = groups[0][1].length;
+  return `<section><h2>예상가의 인</h2><div class="yoso">${TIPS.map(t => { const p = picks(t, r), s = record(t); return `<div><h3>${t.name}<small>${t.kind}</small></h3><p class="pt"><b>예상 포인트</b><br>${t.how} 이번 ◎는 ${h1(p[0])}예요.</p>${ticket(p)}<p class="note" style="margin:0 12px 12px">◎ 1착 ${s.win}/${s.n} · 단승 회수율 ${pct(s.back, s.n)}</p></div>`; }).join('')}</div></section>
+<section><h2>종합 지지도</h2><div class="panel">${all.map(([g, p]) => { const h = byGate(r, +g); return `<div class="row"><span style="width:140px">${badge(h.gate)} <b>${esc(name(h))}</b></span><span style="flex:1;background:#dedcd3"><span style="display:block;height:18px;background:var(--red);width:${p / 20 * 100}%"></span></span><b>${p}점</b></div>`; }).join('')}<p class="note">◎ 5점, ○ 3점, ▲ 2점, △ 1점으로 더했어요. 만점은 20점이에요.</p></div></section>
+<section><h2>전개 예상</h2><div class="pace">${[...groups].reverse().map(([s, hs]) => `<div><b>${s}</b>${hs.map(h => `${horse(h.key, h.gate)}<p>${esc(name(h))}</p>`).join('')}</div>`).join('')}</div><p class="note">오른쪽이 앞이에요. 도주마가 ${lead}마리라 ${lead >= 4 ? '초반 선두 다툼이 치열할 수 있어요.' : lead <= 1 ? '앞이 느긋하게 흐를 수 있어요.' : '보통 흐름이 예상돼요.'} 각질만 보고 나눈 그림이에요.</p></section>`;
+}
+const h1 = h => `${h.gate}번 ${esc(name(h))}`;
+function resultTab(r) {
+  const hs = [...r.lineup].sort((a, b) => a.dq - b.dq || a.rank - b.rank), w = hs[0];
+  return `<section><h2>전체 착순</h2><div class="scroll"><table class="tb"><tr><th>착순</th><th>마번</th><th class="name">말</th><th>타임</th><th>1착과 차이</th><th>인기</th><th>단승</th><th>컨디션</th><th>내 예상</th></tr>${hs.map(h => `<tr class="${h.dq ? '' : ['', 'top', 'top2', 'top3'][h.rank] || ''}"><td><b>${h.dq ? '실격' : h.rank}</b></td><td>${badge(h.gate)}</td>${cell(h)}<td>${h.sec == null ? '-' : h.sec.toFixed(3)}</td><td>${h.dq || h.sec == null || h === w ? '-' : '+' + (h.sec - w.sec).toFixed(3)}</td><td>${h.pop}</td><td>${h.odds.toFixed(1)}</td><td>${h.cond}</td><td>${(marks[r.id] || {})[h.gate] || '-'}</td></tr>`).join('')}</table></div></section>
+<section class="cols"><div class="box"><h2>배당과 적중</h2><div><div class="row"><span>단승 ${h1(w)}</span><b class="hot">${w.odds.toFixed(2)}배</b></div>${TIPS.map(t => { const p = picks(t, r), i = p.indexOf(w); return `<div class="row"><span>${t.name} ◎ ${h1(p[0])}</span><b>${i === 0 ? '<span class="hot">적중</span>' : i > 0 ? `1착 말에 ${MARKS[i]}` : '빗나감'}</b></div>`; }).join('')}</div></div>
+<div class="box"><h2>결과 검증</h2><div><p>경기 전에 공개된 해시와 경기 후 공개된 시드를 맞춰 봐요.</p><p class="hash note">${esc(r.seedHash || '해시 없음')}</p><p style="margin-top:10px"><b id="verify" data-race="${r.id}">확인하는 중</b></p></div></div></section>`;
+}
+const tipsPage = () => `<div class="wrap"><section><h2>예상가 소개와 성적</h2><div class="yoso">${TIPS.map(t => { const s = record(t); return `<div><h3>${t.name}<small>${t.kind}</small></h3><div style="text-align:center;padding-top:10px">${horse(t.key, 0).replace('class="', 'style="width:130px" class="')}</div><p class="pt">${t.how}</p><div style="padding:0 14px 12px"><div class="row"><span>단승 회수율</span><b class="big">${pct(s.back, s.n)}</b></div><div class="row"><span>◎ 1착</span><b>${s.win} / ${s.n}</b></div><div class="row"><span>◎ 3착 이내</span><b>${s.top} / ${s.n}</b></div></div></div>`; }).join('')}</div><p class="note">회수율은 매 경기 ◎에 같은 금액을 걸었다고 치고, 표시된 단승 배당으로 계산했어요.</p></section></div>`;
+const runs = key => races.filter(done).flatMap(r => r.lineup.filter(h => h.key === key).map(h => ({ r, h }))).reverse();
+const tally = key => { const a = runs(key); return { n: a.length, w: a.filter(x => x.h.rank === 1).length, t: a.filter(x => x.h.rank <= 3 && !x.h.dq).length, dq: a.filter(x => x.h.dq).length }; };
+function horsesPage(q) {
+  const list = Object.entries(HORSES).filter(([, v]) => !q || v.slice(0, 5).join(' ').includes(q));
+  return `<div class="wrap"><section><h2>말 도감 ${q ? `“${esc(q)}” 검색 결과 ${list.length}마리` : '20마리'}</h2><div class="dex">${list.map(([k, v]) => { const t = tally(k); return `<a href="#horse-${k}">${horse(k, 0)}<b style="font-size:17px">${v[0]}</b><br><small>${v[1]} · ${t.n}전 ${t.w}승</small></a>`; }).join('') || '<p>찾는 말이 없어요. 이름이나 각질(도주, 선행, 선입, 추입)로 검색해 보세요.</p>'}</div></section></div>`;
+}
+function horsePage(k) {
+  const v = HORSES[k], t = tally(k), [st, sp, ch] = v[2].split(','), up = races.filter(r => state(r) === '발주 전' && r.lineup.some(h => h.key === k));
+  return `<div class="wrap"><div class="prof"><div class="pic">${horse(k, 0)}</div><div><h1 style="margin-bottom:10px">${v[0]}</h1><dl><dt>각질</dt><dd>${v[1]}</dd><dt>기본 등급</dt><dd>스피드 ${grade(sp)} 스태미나 ${grade(st)} 필살 ${grade(ch)}</dd><dt>필살기</dt><dd>${v[3]}</dd><dt>${['black', 'white'].includes(k) ? '특징' : '돌발 행동'}</dt><dd>${v[4]}</dd><dt>통산</dt><dd>${t.n}전 ${t.w}승 · 3착 이내 ${t.t}회 · 실격 ${t.dq}회</dd></dl></div></div>
+${up.length ? `<section><h2>출주 예정</h2><div class="mini" style="margin:0">${up.map(r => { const h = r.lineup.find(h => h.key === k); return `<a href="#race-${r.id}"><b>${day(r)} ${time(r)} ${r.no}R</b><br>${h.gate}번 · ${h.pop}번 인기 · ${h.odds.toFixed(1)}배</a>`; }).join('')}</div></section>` : ''}
+<section><h2>경기 기록</h2>${t.n ? `<div class="scroll"><table class="tb"><tr><th>경기</th><th>마장</th><th>마번</th><th>착순</th><th>타임</th><th>인기</th><th>단승</th></tr>${runs(k).map(({ r, h }) => `<tr><td><a href="#race-${r.id}-result" style="color:var(--blue);font-weight:700;white-space:nowrap">${day(r)} ${r.no}R</a></td><td style="white-space:nowrap">${course(r)}</td><td>${badge(h.gate)}</td><td><b>${h.dq ? '실격' : h.rank}</b></td><td>${h.sec?.toFixed(3) ?? '-'}</td><td>${h.pop}</td><td>${h.odds.toFixed(1)}</td></tr>`).join('')}</table></div>` : '<p>아직 완주 기록이 없어요.</p>'}</section></div>`;
+}
+
+/* ---------- 리플레이 ---------- */
+async function replay(r) {
+  const box = $('#replay'); let d;
+  try { const res = await fetch(`data/replay/${r.id}.json`); if (!res.ok) throw 0; d = await res.json(); } catch { if (box.isConnected) box.innerHTML = '<p class="load">이 경기의 리플레이가 아직 저장되지 않았어요.</p>'; return; }
+  if (!box.isConnected) return;
+  const hs = r.lineup, by = Object.fromEntries(hs.map(h => [h.id, h])), end = (d.x.length - 1) * .2;
+  const W = innerWidth < 600 ? 600 : 1000, outAt = {}; d.events.forEach(e => { if (e.k === 'out') outAt[e.id] = e.t / 10; });
+  const text = e => { const h = by[e.id]; if (!h) return ''; const v = HORSES[h.key] || []; const more = e.k === 'skill' ? `, ${v[3]}` : e.k === 'event' && !['black', 'white', 'normal'].includes(h.key) ? `, ${v[4]}` : ''; const hit = (e.hit || []).map(i => by[i]).filter(Boolean).map(name).join(', '); return `${h.gate}번 ${name(h)} ${EV[e.k] || e.k}${more}${hit ? ` (상대: ${hit})` : ''}`; };
+  box.innerHTML = `<div class="stage paused" id="stage" style="margin-top:12px"><svg viewBox="0 0 ${W} 400" role="img" aria-label="경주 리플레이"><rect width="1000" height="90" fill="#8fcdf0"/><path d="M0 90V62q120-34 250-8t260-6 250 4 240-6v44z" fill="#4f9560"/><rect y="86" width="1000" height="314" fill="#65ad55"/><g id="poles"></g><path d="M0 100h1000M0 388h1000" stroke="#fff" stroke-width="5"/><g id="pack"></g><g id="map"><rect x="60" y="14" width="${W - 120}" height="26" rx="13" fill="#17171acc"/>${hs.map(h => `<circle r="8" cy="27" id="dot${h.gate}" fill="${FRAME[frameOf(h.gate) - 1][0]}" stroke="#fff"/>`).join('')}<path d="M${W - 80} 14v26" stroke="#ffd52e" stroke-width="4"/></g></svg></div>
+<div class="ctl"><button class="btn" id="play">재생</button><input type="range" id="seek" aria-label="재생 위치" min="0" max="${end}" step="0.1" value="0"><span id="clock" style="font-variant-numeric:tabular-nums"></span>${[1, 2, 4].map(s => `<button class="chip ${s === 2 ? 'on' : ''}" data-speed="${s}">${s}배속</button>`).join('')}</div>
+<div class="live"><div class="box"><h2>실시간 순위</h2><ol id="order"></ol></div><div class="box"><h2>경주 중계</h2><ol id="log"></ol></div></div>`;
+  $('#pack').innerHTML = [...hs].sort((a, b) => d.y[60][a.gate - 1] - d.y[60][b.gate - 1]).map(h => `<g id="h${h.gate}"><ellipse cx="50" cy="66" rx="36" ry="4" fill="#1d4d2566"/>${horseBody(h.key, h.gate, true)}<text id="b${h.gate}" x="50" y="-6" text-anchor="middle" font-size="15" font-weight="900" fill="#1f2126" stroke="#fff" stroke-width="4" paint-order="stroke"></text></g>`).join('');
+  const G = hs.map(h => ({ h, g: $(`#h${h.gate}`), b: $(`#b${h.gate}`), dot: $(`#dot${h.gate}`) }));
+  let t = 0, on = false, speed = 2, prev = 0, raf = 0, shown = -1, ord = '';
+  const draw = () => {
+    const f = Math.min(t / .2, d.x.length - 1), i = Math.floor(f), j = Math.min(i + 1, d.x.length - 1), k = f - i;
+    const X = hs.map((_, n) => d.x[i][n] + (d.x[j][n] - d.x[i][n]) * k), Y = hs.map((_, n) => d.y[i][n] + (d.y[j][n] - d.y[i][n]) * k);
+    const gone = h => outAt[h.id] != null && t >= outAt[h.id], cam = Math.max(Math.min(Math.max(...X), GOAL + 300) - W * 2, -500), px = x => (x - cam) * .38;
+    G.forEach(({ h, g, b, dot }, n) => {
+      g.setAttribute('transform', `translate(${px(X[n]) - 95} ${84 + Y[n] * 4}) scale(.95)`); g.style.opacity = gone(h) ? .35 : 1;
+      dot.setAttribute('cx', 80 + Math.min(X[n], GOAL) / GOAL * (W - 160)); dot.style.opacity = gone(h) ? .3 : 1;
+      const e = d.events.findLast(e => e.id === h.id && e.t / 10 <= t && t - e.t / 10 < 2); b.textContent = e ? EV[e.k] || e.k : '';
+    });
+    let p = ''; for (let m = Math.ceil(cam / 1000) * 1000; m < cam + 2700; m += 1000) p += m === GOAL ? `<path d="M${px(m)} 100v288" stroke="#fff" stroke-width="16"/><path d="M${px(m)} 100v288" stroke="#d2323a" stroke-width="16" stroke-dasharray="16"/>` : m >= 0 && m < GOAL ? `<path d="M${px(m)} 88v300" stroke="#ffffff30" stroke-width="5"/><text x="${px(m) + 8}" y="82" font-size="15" font-weight="700" fill="#fff">${m / GOAL * 100}%</text>` : '';
+    $('#poles').innerHTML = p;
+    const fin = h => h.sec != null && !h.dq && t >= h.sec, list = [...hs].sort((a, b) => gone(a) - gone(b) || fin(b) - fin(a) || (fin(a) ? a.sec - b.sec : X[b.gate - 1] - X[a.gate - 1]));
+    const html = list.map((h, n) => `<li><b>${gone(h) ? '-' : n + 1}</b>${badge(h.gate)}<span>${esc(name(h))}</span><em>${gone(h) ? '이탈' : fin(h) ? h.sec.toFixed(2) : ''}</em></li>`).join(''); if (html !== ord) $('#order').innerHTML = ord = html;
+    const c = d.events.filter(e => e.t / 10 <= t).length; if (c !== shown) { shown = c; $('#log').innerHTML = d.events.slice(0, c).reverse().map(e => `<li><b>${(e.t / 10).toFixed(1)}초</b>${esc(text(e))}</li>`).join('') || '<li>재생을 누르면 중계가 시작돼요.</li>'; }
+    $('#clock').textContent = `${t.toFixed(1)} / ${end.toFixed(1)}초`; $('#seek').value = t;
+  };
+  const step = now => { if (!on) return; t = Math.min(t + (now - prev) / 1000 * speed, end); prev = now; draw(); if (t >= end) set(false); else raf = requestAnimationFrame(step); };
+  const set = v => { on = v; $('#play').textContent = v ? '멈춤' : t >= end ? '다시 보기' : '재생'; $('#stage').classList.toggle('paused', !v); cancelAnimationFrame(raf); if (v) { if (t >= end) t = 0; prev = performance.now(); raf = requestAnimationFrame(step); } };
+  $('#play').onclick = () => set(!on);
+  $('#seek').oninput = e => { t = +e.target.value; draw(); if (!on) set(false); };
+  box.querySelectorAll('[data-speed]').forEach(b => b.onclick = () => { speed = +b.dataset.speed; box.querySelectorAll('[data-speed]').forEach(x => x.classList.toggle('on', x === b)); });
+  stopReplay = () => { on = false; cancelAnimationFrame(raf); };
+  draw();
+}
+async function verify(r) {
+  const el = $('#verify'); let msg = '아직 시드가 공개되지 않았어요.';
+  if (r.seedSecret && r.seedHash) try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(r.seedSecret)); msg = [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('') === r.seedHash ? '일치해요. 경기 전에 정해진 시드 그대로예요.' : '해시가 서로 달라요.'; } catch { msg = '이 브라우저에서는 확인할 수 없어요.'; }
+  if (el?.isConnected) el.textContent = msg;
+}
+
+/* ---------- 이동과 갱신 ---------- */
+let query = '';
+function render(scroll) {
+  stopReplay(); stopReplay = () => {};
+  const [p, id, tab = ''] = (location.hash.slice(1) || 'top').split('-'), r = p === 'race' && races.find(x => x.id === +id);
+  view = r || null;
+  const page = r ? 'races' : p === 'horse' ? 'horses' : p;
+  $('#nav').innerHTML = [['top', '홈'], ['races', '레이스'], ['tips', '예상'], ['horses', '말 도감']].map(([k, l]) => `<a href="#${k}" class="${page === k ? 'on' : ''}">${l}</a>`).join('');
+  const base = r || nextRace() || latest() || races.at(-1);
+  $('#strip').innerHTML = base ? races.filter(x => x.raceDate === base.raceDate).map(raceLink).join('') : '';
+  $('#main').innerHTML = r ? racePage(r, tab) : p === 'races' ? racesPage() : p === 'tips' ? tipsPage() : p === 'horses' ? horsesPage(query) : p === 'horse' && Object.hasOwn(HORSES, id) ? horsePage(id) : home();
+  if ($('#replay')) replay(r); if ($('#verify')) verify(r);
+  const u = kst(updatedAt); $('#stamp').textContent = `데이터 기준: ${u.getUTCMonth() + 1}월 ${u.getUTCDate()}일 ${two(u.getUTCHours())}:${two(u.getUTCMinutes())} (한국 시간)`;
+  count(); if (scroll) scrollTo(0, 0);
+}
+function count() {
+  document.querySelectorAll('[data-count]').forEach(el => { const s = Math.max(0, Math.floor((el.dataset.count - Date.now()) / 1000)), h = Math.floor(s / 3600); el.textContent = `${h ? h + '시간 ' : ''}${two(Math.floor(s / 60) % 60)}분 ${two(s % 60)}초`; });
+}
+const stateKey = () => races.map(r => r.id + state(r)).join();
+let seen = '', raw = '';
+async function load() {
+  try {
+    const res = await fetch('data/races.json', { cache: 'no-cache' }); if (!res.ok) throw 0;
+    const j = await res.json(), now = JSON.stringify(j.races); updatedAt = j.updatedAt;
+    if (now === raw) return; raw = now; races = prep(j.races); seen = stateKey();
+    if (!$('#replay') || !$('#stage')) render(); // 리플레이를 보는 중에는 화면을 바꾸지 않는다
+  } catch { if (!races.length) $('#main').innerHTML = '<p class="wrap load">경기 데이터를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.</p>'; }
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-sort]'); if (b) { sort = b.dataset.sort; render(); } });
+document.addEventListener('change', e => {
+  const g = e.target.dataset?.mark; if (!g || !view) return;
+  const m = marks[view.id] ||= {}, v = e.target.value;
+  if (state(view) === '발주 전') { for (const k in m) if (m[k] === v) delete m[k]; if (v) m[g] = v; else delete m[g]; try { localStorage.setItem('samrorong-marks', JSON.stringify(marks)); } catch {} }
+  const id = e.target.id; render(); document.getElementById(id)?.focus();
+});
+$('#find').addEventListener('submit', e => { e.preventDefault(); query = $('#q').value.trim(); if (location.hash === '#horses') render(true); else location.hash = 'horses'; });
+$('#nav').addEventListener('click', () => { query = ''; $('#q').value = ''; if (location.hash === '#horses') render(true); });
+addEventListener('hashchange', () => render(true));
+setInterval(() => { count(); if (races.length && seen !== stateKey()) { seen = stateKey(); if (!$('#stage')) render(); } }, 1000);
+setInterval(load, 30000);
+load();
+}
