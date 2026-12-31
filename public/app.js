@@ -413,7 +413,31 @@ document.addEventListener('change', e => {
   if (state(view) === '발주 전') { for (const k in m) if (m[k] === v) delete m[k]; if (v) m[g] = v; else delete m[g]; try { localStorage.setItem('samrorong-marks', JSON.stringify(marks)); } catch {} }
   const id = e.target.id; render(); document.getElementById(id)?.focus();
 });
-$('#find').addEventListener('submit', e => { e.preventDefault(); query = $('#q').value.trim(); if (location.hash === '#horses') render(true); else location.hash = 'horses'; });
+/* ---------- 검색 추천 ---------- */
+// 자모로 풀어서 비교하므로 '얀'은 물론 치는 중인 '야'나 첫소리 'ㅇ'으로도 찾는다
+const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ', jamo = t => t.replace(/\s/g, '').replace(/[ㄱ-ㅎ]/g, c => CHO.includes(c) ? String.fromCharCode(0x1100 + CHO.indexOf(c)) : c).normalize('NFD');
+let pick = -1;
+const sugOpts = () => [...document.querySelectorAll('#sug [role=option]')];
+const closeSug = () => { $('#sug').hidden = true; pick = -1; $('#q').setAttribute('aria-expanded', 'false'); $('#q').removeAttribute('aria-activedescendant'); };
+function suggest() {
+  const q = jamo($('#q').value); if (!q) return closeSug();
+  const hit = Object.entries(HORSES).filter(([, v]) => jamo(v[0]).startsWith(q));
+  pick = -1; $('#q').removeAttribute('aria-activedescendant'); $('#q').setAttribute('aria-expanded', 'true'); $('#sug').hidden = false;
+  $('#sug').innerHTML = hit.map(([k, v]) => `<li role="option" id="sug-${k}" data-go="${k}" aria-selected="false">${horse(k, 0)}<b>${v[0]}</b><small>${v[1]}</small></li>`).join('') || '<li class="none">이 글자로 시작하는 이름이 없어요. 각질로 찾으려면 검색을 눌러 주세요.</li>';
+}
+const goHorse = k => { closeSug(); $('#q').value = ''; $('#q').blur(); location.hash = 'horse-' + k; };
+$('#q').addEventListener('input', suggest); $('#q').addEventListener('focus', suggest); $('#q').addEventListener('blur', closeSug);
+$('#sug').addEventListener('mousedown', e => e.preventDefault()); // 누르는 동안 목록이 닫히지 않게 한다
+$('#sug').addEventListener('click', e => { const o = e.target.closest('[data-go]'); if (o) goHorse(o.dataset.go); });
+$('#q').addEventListener('keydown', e => {
+  if (e.isComposing && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  const o = sugOpts(); if (e.key === 'Escape') return closeSug();
+  if (e.key === 'Enter' && o[pick]) { e.preventDefault(); return goHorse(o[pick].dataset.go); }
+  if (!o.length || !['ArrowDown', 'ArrowUp'].includes(e.key)) return;
+  e.preventDefault(); pick = e.key === 'ArrowDown' ? (pick + 1) % o.length : (pick <= 0 ? o.length : pick) - 1;
+  o.forEach((x, i) => x.setAttribute('aria-selected', i === pick)); o[pick].scrollIntoView({ block: 'nearest' }); $('#q').setAttribute('aria-activedescendant', o[pick].id);
+});
+$('#find').addEventListener('submit', e => { e.preventDefault(); closeSug(); query = $('#q').value.trim(); if (location.hash === '#horses') render(true); else location.hash = 'horses'; });
 $('#nav').addEventListener('click', () => { query = ''; $('#q').value = ''; if (location.hash === '#horses') render(true); });
 addEventListener('hashchange', () => render(true));
 setInterval(() => { count(); if (races.length && seen !== stateKey()) { seen = stateKey(); if (!busy()) render(); } }, 1000);
