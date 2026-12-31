@@ -17,5 +17,23 @@ service cloud.firestore {
         && request.resource.data.at == request.time;
       allow delete: if false;
     }
+    match /chat/{race}/msgs/{id} {
+      allow get: if true;
+      allow list: if request.query.limit <= 50;
+      // 문서 id에 30초 단위 시각이 들어가서, 한 사람이 30초에 하나씩만 쓸 수 있다 (시계 오차 30초 허용)
+      allow create: if request.auth != null
+        && race.matches('^[0-9]{1,6}$')
+        && id in [
+          race + '_' + request.auth.uid + '_' + string(int(request.time.toMillis() / 30000) - 1),
+          race + '_' + request.auth.uid + '_' + string(int(request.time.toMillis() / 30000)),
+          race + '_' + request.auth.uid + '_' + string(int(request.time.toMillis() / 30000) + 1)]
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 12
+        && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 200
+        && request.resource.data.at == request.time;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow update: if false;
+    }
   }
 }

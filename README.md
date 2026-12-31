@@ -7,3 +7,5 @@
 - 경기 기록은 계속 쌓여요. 서버가 꺼져 있는 동안 overview의 끝난 경기 목록에서 사라진 경기는 기록되지 않아요.
 - 이벤트 `turn`은 인계 노트에 없어서 이름을 추측해 붙였어요 (`app.js`의 `EV`).
 - 방문자 예상은 Firebase(익명 로그인 + Firestore)에 저장돼요. `public/config.js`에 프로젝트 값을 넣으면 켜지고, 접근 규칙은 `firestore.rules`에 있어요.
+- `watch.mjs`: 90분 안에 시작할 경기가 있으면 정산될 때까지 기다렸다가 사이트 갱신을 바로 실행해요 (`.github/workflows/watch.yml`).
+- 댓글은 Firestore `chat/<경기>/msgs`, 방문자 예상은 `picks`에 있어요. 규칙을 고치면 Firebase 콘솔에 다시 게시해야 해요.

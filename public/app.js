@@ -79,7 +79,7 @@ function home() {
 <a class="hero" href="#race-${r.id}">${scene(r)}<div class="cap"><div><h1>${day(r)} ${r.no}R ${title(r)}</h1><p>${time(r)} 발주 · ${course(r)} · ${r.lineup.length}마리</p></div><div class="count">${next ? `<small>발주까지</small><span data-count="${r.startAtMs}"></span>` : `<small>경기 상태</small>${state(r)}`}</div></div></a>
 ${last ? `<div class="ticker"><b>결과 속보</b><a href="#race-${last.id}-result">${day(last)} ${last.no}R 1착 ${winnerOf(last).gate}번 ${esc(name(winnerOf(last)))}, 단승 ${winnerOf(last).odds.toFixed(1)}배</a></div>` : ''}</div>
 <aside class="box"><h2>나의 예상 기록</h2><div><div class="row"><span>◎ 적중</span><span class="big">${mineHit}<small style="font-size:15px"> / ${mine.length}경기</small></span></div>
-<div class="row"><span>인을 찍은 경기</span><b>${Object.values(marks).filter(m => Object.keys(m).length).length}경기</b></div><p class="note">출마표에서 ◎○▲△를 찍으면 이 브라우저에 저장되고, 결과가 나오면 자동으로 채점돼요.</p><p style="margin-top:12px"><a class="btn b" href="#race-${r.id}" style="width:100%">${next ? '다음 경기 예상하기' : '경기 보기'}</a></p></div></aside></div></div>
+<div class="row"><span>인을 찍은 경기</span><b>${Object.values(marks).filter(m => Object.keys(m).length).length}경기</b></div>${picksOn ? '<div class="row"><span>이번 주 예상왕</span><a href="#tips"><b id="weekking">확인 중</b></a></div>' : ''}<p class="note">출마표에서 ◎○▲△를 찍으면 이 브라우저에 저장되고, 결과가 나오면 자동으로 채점돼요.</p><p style="margin-top:12px"><a class="btn b" href="#race-${r.id}" style="width:100%">${next ? '다음 경기 예상하기' : '경기 보기'}</a></p></div></aside></div></div>
 <div class="wrap cols"><div>
 <section><h2>주목 레이스</h2><div class="panel"><div class="feat"><div class="pic">${horse(fav[0].key, fav[0].gate)}<b>1번 인기 ${esc(name(fav[0]))}</b></div><div class="in"><h3>${r.no}R ${title(r)} 단승 배당</h3><table class="odds">${fav.slice(0, 4).map(h => `<tr><td>${h.pop}번 인기</td><td><b>${esc(name(h))}</b></td><td>${h.odds.toFixed(1)}배</td></tr>`).join('')}</table>${picksOn ? '<p id="votetop"></p>' : ''}<p style="margin-top:10px"><a class="btn" href="#race-${r.id}-tips">예상가 4명의 예상 보기</a></p></div></div>
 ${others.length ? `<div class="mini">${others.map(x => `<a href="#race-${x.id}"><b>${x.no}R ${title(x)}</b><br>${day(x)} ${time(x)} · ${esc(name(x.lineup.find(h => h.pop === 1)))} ${x.lineup.find(h => h.pop === 1).odds.toFixed(1)}배</a>`).join('')}</div>` : ''}</div></section>
@@ -97,9 +97,9 @@ function racesPage() {
   return `<div class="wrap">${days.map(d => `<section><h2>${day(races.find(r => r.raceDate === d))}</h2><div class="scroll"><table class="tb"><tr><th>레이스</th><th>발주</th><th>구분</th><th>마장</th><th>상태</th><th>1번 인기 / 1착</th><th></th></tr>${races.filter(r => r.raceDate === d).map(r => { const w = done(r) ? winnerOf(r) : r.lineup.find(h => h.pop === 1); return `<tr><td><span class="r">${r.no}R</span></td><td><b>${time(r)}</b></td><td style="white-space:nowrap">${title(r)}</td><td style="white-space:nowrap">${course(r)}</td><td style="white-space:nowrap">${state(r)}</td><td style="white-space:nowrap">${r.status === 'cancelled' ? esc(r.cancelReason) : `${done(r) ? '1착 ' : ''}${w.gate}번 ${esc(name(w))} ${w.odds.toFixed(1)}배`}</td><td><a class="btn g" style="white-space:nowrap" href="#race-${r.id}${done(r) ? '-result' : ''}">${done(r) ? '결과' : '출마표'}</a></td></tr>`; }).join('')}</table></div></section>`).join('')}</div>`;
 }
 function racePage(r, tab) {
-  const tabs = [['', '출마표'], ['tips', '예상'], ...(done(r) ? [['result', '결과'], ['replay', '리플레이']] : [])];
+  const tabs = [['', '출마표'], ['tips', '예상'], ...(picksOn ? [['talk', '댓글']] : []), ...(done(r) ? [['result', '결과'], ['replay', '리플레이']] : [])];
   if (!tabs.some(t => t[0] === tab)) tab = '';
-  const body = { '': entry, tips: tipsTab, result: resultTab, replay: () => '<div id="replay"><p class="load">리플레이를 불러오고 있어요.</p></div>' }[tab](r);
+  const body = { '': entry, tips: tipsTab, result: resultTab, talk: () => '<section><h2>응원과 감상</h2><div id="talk" class="panel">댓글을 불러오고 있어요.</div></section>', replay: () => '<div id="replay"><p class="load">리플레이를 불러오고 있어요.</p></div>' }[tab](r);
   return `<div class="wrap"><div class="rh"><span class="r">${r.no}R</span><div><h1>${title(r)}</h1><p>${day(r)} ${time(r)} 발주 · ${course(r)} · ${r.lineup.length}마리</p></div><div class="count" style="margin-left:auto">${state(r) === '발주 전' || state(r) === '마감' ? `<small>발주까지</small><span data-count="${r.startAtMs}"></span>` : state(r)}</div></div>${r.cancelReason ? `<p class="note">취소 사유: ${esc(r.cancelReason)}</p>` : ''}
 <div class="tabs">${tabs.map(([k, l]) => `<a class="${k === tab ? 'on' : ''}" href="#race-${r.id}${k && '-' + k}">${l}</a>`).join('')}</div>${body}</div>`;
 }
@@ -126,7 +126,7 @@ function resultTab(r) {
 <section class="cols"><div class="box"><h2>배당과 적중</h2><div><div class="row"><span>단승 ${h1(w)}</span><b class="hot">${w.odds.toFixed(2)}배</b></div>${TIPS.map(t => { const p = picks(t, r), i = p.indexOf(w); return `<div class="row"><span>${t.name} ◎ ${h1(p[0])}</span><b>${i === 0 ? '<span class="hot">적중</span>' : i > 0 ? `1착 말에 ${MARKS[i]}` : '빗나감'}</b></div>`; }).join('')}</div></div>
 <div class="box"><h2>결과 검증</h2><div><p>경기 전에 공개된 해시와 경기 후 공개된 시드를 맞춰 봐요.</p><p class="hash note">${esc(r.seedHash || '해시 없음')}</p><p style="margin-top:10px"><b id="verify" data-race="${r.id}">확인하는 중</b></p></div></div></section>`;
 }
-const tipsPage = () => `<div class="wrap"><section><h2>예상가 소개와 성적</h2><div class="yoso">${TIPS.map(t => { const s = record(t); return `<div><h3>${t.name}<small>${t.kind}</small></h3><div style="text-align:center;padding-top:10px">${horse(t.key, 0).replace('class="', 'style="width:130px" class="')}</div><p class="pt">${t.how}</p><div style="padding:0 14px 12px"><div class="row"><span>단승 회수율</span><b class="big">${pct(s.back, s.n)}</b></div><div class="row"><span>◎ 1착</span><b>${s.win} / ${s.n}</b></div><div class="row"><span>◎ 3착 이내</span><b>${s.top} / ${s.n}</b></div></div></div>`; }).join('')}</div><p class="note">회수율은 매 경기 ◎에 같은 금액을 걸었다고 치고, 표시된 단승 배당으로 계산했어요.</p></section>${picksOn ? '<section><h2>방문자 랭킹</h2><div id="people" class="panel">랭킹을 계산하고 있어요.</div></section>' : ''}</div>`;
+const tipsPage = () => `<div class="wrap"><section><h2>예상가 소개와 성적</h2><div class="yoso">${TIPS.map(t => { const s = record(t); return `<div><h3>${t.name}<small>${t.kind}</small></h3><div style="text-align:center;padding-top:10px">${horse(t.key, 0).replace('class="', 'style="width:130px" class="')}</div><p class="pt">${t.how}</p><div style="padding:0 14px 12px"><div class="row"><span>단승 회수율</span><b class="big">${pct(s.back, s.n)}</b></div><div class="row"><span>◎ 1착</span><b>${s.win} / ${s.n}</b></div><div class="row"><span>◎ 3착 이내</span><b>${s.top} / ${s.n}</b></div></div></div>`; }).join('')}</div><p class="note">회수율은 매 경기 ◎에 같은 금액을 걸었다고 치고, 표시된 단승 배당으로 계산했어요.</p></section>${picksOn ? '<section><h2>주간 예상왕</h2><div id="people" class="panel">랭킹을 계산하고 있어요.</div></section>' : ''}</div>`;
 const runs = key => races.filter(done).flatMap(r => r.lineup.filter(h => h.key === key).map(h => ({ r, h }))).reverse();
 const tally = key => { const a = runs(key); return { n: a.length, w: a.filter(x => x.h.rank === 1).length, t: a.filter(x => x.h.rank <= 3 && !x.h.dq).length, dq: a.filter(x => x.h.dq).length }; };
 function horsesPage(q) {
@@ -137,7 +137,7 @@ function horsePage(k) {
   const v = HORSES[k], t = tally(k), [st, sp, ch] = v[2].split(','), up = races.filter(r => state(r) === '발주 전' && r.lineup.some(h => h.key === k));
   return `<div class="wrap"><div class="prof"><div class="pic">${horse(k, 0)}</div><div><h1 style="margin-bottom:10px">${v[0]}</h1><dl><dt>각질</dt><dd>${v[1]}</dd><dt>기본 등급</dt><dd>스피드 ${grade(sp)} 스태미나 ${grade(st)} 필살 ${grade(ch)}</dd><dt>필살기</dt><dd>${v[3]}</dd><dt>${['black', 'white'].includes(k) ? '특징' : '돌발 행동'}</dt><dd>${v[4]}</dd><dt>통산</dt><dd>${t.n}전 ${t.w}승 · 3착 이내 ${t.t}회 · 실격 ${t.dq}회</dd></dl></div></div>
 ${up.length ? `<section><h2>출주 예정</h2><div class="mini" style="margin:0">${up.map(r => { const h = r.lineup.find(h => h.key === k); return `<a href="#race-${r.id}"><b>${day(r)} ${time(r)} ${r.no}R</b><br>${h.gate}번 · ${h.pop}번 인기 · ${h.odds.toFixed(1)}배</a>`; }).join('')}</div></section>` : ''}
-<section><h2>경기 기록</h2>${t.n ? `<div class="scroll"><table class="tb"><tr><th>경기</th><th>마장</th><th>마번</th><th>착순</th><th>타임</th><th>인기</th><th>단승</th></tr>${runs(k).map(({ r, h }) => `<tr><td><a href="#race-${r.id}-result" style="color:var(--blue);font-weight:700;white-space:nowrap">${day(r)} ${r.no}R</a></td><td style="white-space:nowrap">${course(r)}</td><td>${badge(h.gate)}</td><td><b>${h.dq ? '실격' : h.rank}</b></td><td>${h.sec?.toFixed(3) ?? '-'}</td><td>${h.pop}</td><td>${h.odds.toFixed(1)}</td></tr>`).join('')}</table></div>` : '<p>아직 완주 기록이 없어요.</p>'}</section></div>`;
+${horseStats(k)}<section><h2>경기 기록</h2>${t.n ? `<div class="scroll"><table class="tb"><tr><th>경기</th><th>마장</th><th>마번</th><th>착순</th><th>타임</th><th>인기</th><th>단승</th></tr>${runs(k).map(({ r, h }) => `<tr><td><a href="#race-${r.id}-result" style="color:var(--blue);font-weight:700;white-space:nowrap">${day(r)} ${r.no}R</a></td><td style="white-space:nowrap">${course(r)}</td><td>${badge(h.gate)}</td><td><b>${h.dq ? '실격' : h.rank}</b></td><td>${h.sec?.toFixed(3) ?? '-'}</td><td>${h.pop}</td><td>${h.odds.toFixed(1)}</td></tr>`).join('')}</table></div>` : '<p>아직 완주 기록이 없어요.</p>'}</section></div>`;
 }
 
 /* ---------- 리플레이 ---------- */
@@ -216,28 +216,97 @@ ${tallyVotes(list).map(({ g, n, p }) => `<div class="row"><span style="width:140
     catch { btn.disabled = false; msg.textContent = '등록하지 못했어요. 잠시 뒤 다시 눌러 주세요.'; }
   });
 }
+// 한 주는 월요일부터 일요일까지 (한국 시간)
+const weekOf = ms => { const d = kst(ms); return Math.floor((ms + 9 * 36e5) / 864e5) - (d.getUTCDay() + 6) % 7; };
+const weekName = w => { const f = n => { const d = new Date(n * 864e5); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; }; return `${f(w)}~${f(w + 6)}`; };
+let period = 'now';
+async function board(rs) {
+  const who = {};
+  await Promise.all(rs.map(async r => { for (const p of valid(r, await Picks.list(r.id, true))) { const h = byGate(r, p.picks[0]), s = who[p.uid] ||= { n: 0, win: 0, back: 0, at: 0 }; s.n++; if (h.rank === 1) { s.win++; s.back += h.odds; } if (p.at > s.at) { s.at = p.at; s.name = p.name; } } }));
+  const list = Object.values(who).sort((a, b) => b.win - a.win || b.back / b.n - a.back / a.n || b.n - a.n);
+  list.forEach((s, i) => { const q = list[i - 1]; s.rank = q && q.win === s.win && q.back / q.n === s.back / s.n && q.n === s.n ? q.rank : i + 1; });
+  return list;
+}
+const inWeek = back => { const w = weekOf(Date.now()) - back * 7; return races.filter(r => done(r) && weekOf(r.startAtMs) === w); };
 async function people() {
-  const box = $('#people'), rs = races.filter(done).slice(-20), who = {};
-  try {
-    await Promise.all(rs.map(async r => { for (const p of valid(r, await Picks.list(r.id, true))) { const h = byGate(r, p.picks[0]), s = who[p.uid] ||= { n: 0, win: 0, back: 0, at: 0 }; s.n++; if (h.rank === 1) { s.win++; s.back += h.odds; } if (p.at > s.at) { s.at = p.at; s.name = p.name; } } }));
-  } catch { if (box.isConnected) box.textContent = '랭킹을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.'; return; }
+  const box = $('#people'), rs = period === 'now' ? inWeek(0) : period === 'last' ? inWeek(1) : races.filter(done).slice(-30), w = weekOf(Date.now());
+  const tabs = `<div class="tools" style="padding-top:0">${[['now', `이번 주 (${weekName(w)})`], ['last', `지난주 (${weekName(w - 7)})`], ['all', '최근 30경기']].map(([k, l]) => `<button class="chip ${k === period ? 'on' : ''}" data-period="${k}">${l}</button>`).join('')}</div>`;
+  let top; const mine = period;
+  try { top = await board(rs); } catch { if (box.isConnected) box.innerHTML = tabs + '랭킹을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.'; return; }
+  if (!box.isConnected || mine !== period) return;
+  const king = top.filter(s => s.rank === 1 && s.win);
+  box.innerHTML = tabs + (king.length && period !== 'all' ? `<p class="king">${period === 'now' ? '현재 선두' : '지난주 예상왕'} <b>${king.slice(0, 3).map(s => esc(s.name)).join(', ')}</b></p>` : '') + (top.length ? `<table class="tb" style="background:#fff"><tr><th>순위</th><th class="name">닉네임</th><th>◎ 적중</th><th>단승 회수율</th></tr>${top.slice(0, 20).map(s => `<tr class="${s.rank === 1 && s.win ? 'top' : ''}"><td>${s.rank}</td><td class="name">${esc(s.name)}</td><td>${s.win} / ${s.n}</td><td>${pct(s.back, s.n)}</td></tr>`).join('')}</table>` : '<p>끝난 경기에 등록된 예상이 아직 없어요.</p>') + `<p class="note">끝난 ${rs.length}경기 기준이에요. ◎ 적중이 많은 순서이고, 같으면 회수율이 높은 쪽이 앞이에요. 매주 월요일에 새로 시작해요.</p>`;
+}
+async function weekKing() {
+  const el = $('#weekking'); let t = '아직 적중한 방문자가 없어요.';
+  try { const k = (await board(inWeek(0))).filter(s => s.rank === 1 && s.win); if (k.length) t = `${k.slice(0, 2).map(s => s.name).join(', ')} (${k[0].win}회 적중)`; } catch { t = '불러오지 못했어요.'; }
+  if (el.isConnected) el.textContent = t;
+}
+
+/* ---------- 댓글 ---------- */
+let talkTimer = 0;
+async function talk(r) {
+  const box = $('#talk'); let list, last = '';
+  const draw = () => { const el = $('#msgs'); if (el) el.innerHTML = list.map(m => `<li><b>${esc(m.name)}</b>${m.uid === Picks.uid() ? ` <button class="del" data-del="${esc(m.id)}">지우기</button>` : ''}<small class="at">${when(Date.parse(m.at))}</small><p>${esc(m.text)}</p></li>`).join('') || '<li>아직 댓글이 없어요. 첫 응원을 남겨 보세요.</li>'; };
+  try { list = await Picks.talk.list(r.id); } catch (e) { if (box.isConnected) box.textContent = e.message === '403' ? '댓글창은 준비 중이에요.' : '댓글을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.'; return; }
   if (!box.isConnected) return;
-  const top = Object.values(who).sort((a, b) => b.win - a.win || b.back / b.n - a.back / a.n).slice(0, 20);
-  box.innerHTML = top.length ? `<table class="tb" style="background:#fff"><tr><th>순위</th><th class="name">닉네임</th><th>◎ 적중</th><th>단승 회수율</th></tr>${top.map((s, i) => `<tr><td>${i + 1}</td><td class="name">${esc(s.name)}</td><td>${s.win} / ${s.n}</td><td>${pct(s.back, s.n)}</td></tr>`).join('')}</table><p class="note">최근 끝난 ${rs.length}경기 기준이에요.</p>` : '끝난 경기에 등록된 예상이 아직 없어요.';
+  last = list[0]?.at || '';
+  box.innerHTML = `<form id="tf" class="pf"><label>닉네임<input id="tf-name" maxlength="12" required value="${esc(Picks.name())}"></label><label class="wide" style="grid-column:span 3">댓글<input id="tf-text" maxlength="200" required autocomplete="off" placeholder="응원이나 감상을 적어 주세요"></label><button class="btn">남기기</button></form><p class="note" id="tf-msg" role="status">누구나 볼 수 있어요. 30초에 하나씩 쓸 수 있고, 내 댓글은 지울 수 있어요.</p><ul class="says" id="msgs"></ul>`;
+  draw();
+  const more = async () => { const add = await Picks.talk.list(r.id, last || undefined), have = new Set(list.map(m => m.id)); list = [...add.filter(m => !have.has(m.id)), ...list].slice(0, 200); last = list[0]?.at || last; if (box.isConnected) draw(); };
+  $('#tf').addEventListener('submit', async e => {
+    e.preventDefault();
+    const msg = $('#tf-msg'), btn = $('#tf button'), nm = $('#tf-name').value.trim(), tx = $('#tf-text').value.trim();
+    if (!nm || !tx) return msg.textContent = '닉네임과 댓글을 모두 적어 주세요.';
+    btn.disabled = true;
+    try { await Picks.talk.add(r.id, nm, tx); $('#tf-text').value = ''; msg.textContent = '댓글을 남겼어요.'; await more(); }
+    catch (x) { msg.textContent = x.message === '409' ? '30초에 하나씩 쓸 수 있어요. 잠시 뒤 다시 눌러 주세요.' : '남기지 못했어요. 컴퓨터 시계가 맞는지 확인하고 다시 눌러 주세요.'; }
+    btn.disabled = false;
+  });
+  $('#msgs').addEventListener('click', async e => {
+    const id = e.target.dataset.del; if (!id) return;
+    e.target.disabled = true;
+    try { await Picks.talk.del(r.id, id); list = list.filter(m => m.id !== id); draw(); } catch { e.target.disabled = false; $('#tf-msg').textContent = '지우지 못했어요. 잠시 뒤 다시 눌러 주세요.'; }
+  });
+  // 새 댓글만 30초마다 읽는다. 다른 탭을 보고 있으면 쉰다
+  talkTimer = setInterval(() => { if (!box.isConnected) clearInterval(talkTimer); else if (!document.hidden) more().catch(() => {}); }, 30000);
+}
+
+/* ---------- 말 성적 분석 ---------- */
+const cut = { weather: '', ground: '', cond: '' };
+const sums = list => { const n = list.length, f = list.filter(x => !x.h.dq); return { n, w: list.filter(x => x.h.rank === 1).length, t: f.filter(x => x.h.rank <= 3).length, dq: n - f.length, avg: f.length ? f.reduce((a, x) => a + x.h.rank, 0) / f.length : null, pop: n ? list.reduce((a, x) => a + x.h.pop, 0) / n : null }; };
+const entries = () => races.filter(done).flatMap(r => r.lineup.map(h => ({ r, h })));
+const COND = [['up', '좋음 (4~5)', c => c >= 4], ['mid', '보통 (3)', c => c === 3], ['down', '나쁨 (1~2)', c => c <= 2]];
+const statRow = (label, s) => `<tr><td class="name">${label}</td><td>${s.n}</td><td>${s.w}</td><td>${s.t}</td><td><b>${pct(s.w, s.n)}</b></td><td>${pct(s.t, s.n)}</td><td>${s.avg?.toFixed(1) ?? '-'}</td><td>${s.pop?.toFixed(1) ?? '-'}</td><td>${s.dq}</td></tr>`;
+const statHead = first => `<tr><th class="name">${first}</th><th>출주</th><th>1착</th><th>3착 이내</th><th>승률</th><th>3착률</th><th>평균 착순</th><th>평균 인기</th><th>실격</th></tr>`;
+function statsPage() {
+  const all = entries(), list = all.filter(({ r, h }) => (!cut.weather || r.course?.weather === cut.weather) && (!cut.ground || r.course?.ground === cut.ground) && (!cut.cond || COND.find(c => c[0] === cut.cond)[2](h.cond)));
+  const chips = (k, opts) => `<div class="tools" style="padding-block:4px"><b style="width:56px">${{ weather: '날씨', ground: '주로', cond: '컨디션' }[k]}</b>${[['', '전체'], ...opts].map(([v, l]) => `<button class="chip ${cut[k] === v ? 'on' : ''}" data-cut="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
+  const by = Object.keys(HORSES).map(k => [k, sums(list.filter(x => x.h.key === k))]).filter(x => x[1].n).sort((a, b) => b[1].w / b[1].n - a[1].w / a[1].n || b[1].t / b[1].n - a[1].t / a[1].n || (a[1].avg ?? 99) - (b[1].avg ?? 99));
+  const nr = new Set(list.map(x => x.r.id)).size;
+  return `<div class="wrap"><section><h2>조건별 말 성적</h2>${chips('weather', Object.entries(WX))}${chips('ground', Object.entries(GD))}${chips('cond', COND)}
+<p class="note" style="margin-bottom:10px">조건에 맞는 경기 ${nr}개의 기록이에요. ${nr < 20 ? '아직 경기가 적어서 우연일 수 있으니 참고만 하세요.' : ''}</p>
+${by.length ? `<div class="scroll"><table class="tb">${statHead('말')}${by.map(([k, s]) => statRow(`<a href="#horse-${k}">${horse(k, 0)}<b>${HORSES[k][0]}</b></a>`, s)).join('')}</table></div>` : '<p>이 조건으로 끝난 경기가 아직 없어요. 다른 조건을 골라 보세요.</p>'}</section>
+<section><h2>각질별 성적</h2><div class="scroll"><table class="tb">${statHead('각질')}${['도주', '선행', '선입', '추입'].map(s => statRow(`<b>${s}</b>`, sums(list.filter(x => style(x.h) === s)))).join('')}</table></div></section></div>`;
+}
+function horseStats(k) {
+  const a = entries().filter(x => x.h.key === k); if (!a.length) return '';
+  const rows = [...Object.entries(WX).map(([v, l]) => ['날씨 ' + l, x => x.r.course?.weather === v]), ...Object.entries(GD).map(([v, l]) => ['주로 ' + l, x => x.r.course?.ground === v]), ...COND.map(([, l, f]) => ['컨디션 ' + l, x => f(x.h.cond)])].map(([l, f]) => [l, sums(a.filter(f))]).filter(x => x[1].n);
+  return `<section><h2>조건별 성적</h2><div class="scroll"><table class="tb">${statHead('조건')}${rows.map(([l, s]) => statRow(l, s)).join('')}</table></div></section>`;
 }
 
 /* ---------- 이동과 갱신 ---------- */
 let query = '';
 function render(scroll) {
-  stopReplay(); stopReplay = () => {};
+  stopReplay(); stopReplay = () => {}; clearInterval(talkTimer);
   const [p, id, tab = ''] = (location.hash.slice(1) || 'top').split('-'), r = p === 'race' && races.find(x => x.id === +id);
   view = r || null;
   const page = r ? 'races' : p === 'horse' ? 'horses' : p;
-  $('#nav').innerHTML = [['top', '홈'], ['races', '레이스'], ['tips', '예상'], ['horses', '말 도감']].map(([k, l]) => `<a href="#${k}" class="${page === k ? 'on' : ''}">${l}</a>`).join('');
+  $('#nav').innerHTML = [['top', '홈'], ['races', '레이스'], ['tips', '예상'], ['stats', '분석'], ['horses', '말 도감']].map(([k, l]) => `<a href="#${k}" class="${page === k ? 'on' : ''}">${l}</a>`).join('');
   const base = r || nextRace() || latest() || races.at(-1);
   $('#strip').innerHTML = base ? races.filter(x => x.raceDate === base.raceDate).map(raceLink).join('') : '';
-  $('#main').innerHTML = r ? racePage(r, tab) : p === 'races' ? racesPage() : p === 'tips' ? tipsPage() : p === 'horses' ? horsesPage(query) : p === 'horse' && Object.hasOwn(HORSES, id) ? horsePage(id) : home();
-  if ($('#crowdbox')) crowd(r); if (picksOn && $('[data-vote]')) showVotes(r); if (picksOn && $('#votetop')) showVotes(base); if ($('#people')) people(); if ($('#replay')) replay(r); if ($('#verify')) verify(r);
+  $('#main').innerHTML = r ? racePage(r, tab) : p === 'races' ? racesPage() : p === 'tips' ? tipsPage() : p === 'stats' ? statsPage() : p === 'horses' ? horsesPage(query) : p === 'horse' && Object.hasOwn(HORSES, id) ? horsePage(id) : home();
+  if ($('#crowdbox')) crowd(r); if (picksOn && $('[data-vote]')) showVotes(r); if (picksOn && $('#votetop')) showVotes(base); if ($('#people')) people(); if ($('#talk')) talk(r); if ($('#weekking')) weekKing(); if ($('#replay')) replay(r); if ($('#verify')) verify(r);
   const u = kst(updatedAt); $('#stamp').textContent = `데이터 기준: ${u.getUTCMonth() + 1}월 ${u.getUTCDate()}일 ${two(u.getUTCHours())}:${two(u.getUTCMinutes())} (한국 시간)`;
   count(); if (scroll) scrollTo(0, 0);
 }
@@ -246,7 +315,7 @@ function count() {
 }
 const stateKey = () => races.map(r => r.id + state(r)).join();
 let seen = '', raw = '';
-const busy = () => $('#stage') || $('#pf')?.contains(document.activeElement); // 리플레이를 보거나 예상을 적는 중
+const busy = () => $('#stage') || $('#pf')?.contains(document.activeElement) || $('#tf'); // 리플레이를 보거나 예상을 적는 중
 async function load() {
   try {
     const res = await fetch('data/races.json', { cache: 'no-cache' }); if (!res.ok) throw 0;
@@ -255,7 +324,7 @@ async function load() {
     if (!busy()) render(); // 리플레이를 보는 중에는 화면을 바꾸지 않는다
   } catch { if (!races.length) $('#main').innerHTML = '<p class="wrap load">경기 데이터를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.</p>'; }
 }
-document.addEventListener('click', e => { const b = e.target.closest('[data-sort]'); if (b) { sort = b.dataset.sort; render(); } });
+document.addEventListener('click', e => { const b = e.target.closest('[data-sort]'); if (b) { sort = b.dataset.sort; render(); } const c = e.target.closest('[data-cut]'); if (c) { cut[c.dataset.cut] = c.dataset.v; render(); } const w = e.target.closest('[data-period]'); if (w) { period = w.dataset.period; people(); } });
 document.addEventListener('change', e => {
   const g = e.target.dataset?.mark; if (!g || !view) return;
   const m = marks[view.id] ||= {}, v = e.target.value;
