@@ -80,7 +80,7 @@ function home() {
   return `<div class="heroband"><div class="wrap cols"><div>
 <a class="hero" href="#race-${r.id}">${scene(r)}<div class="cap"><div><h1>${day(r)} ${r.no}R ${title(r)}</h1><p>${time(r)} 발주 · ${course(r)} · ${r.lineup.length}마리</p></div><div class="count">${next ? `<small>발주까지</small><span data-count="${r.startAtMs}"></span>` : `<small>경기 상태</small>${state(r)}`}</div></div></a>
 ${last ? `<div class="ticker"><b>결과 속보</b><a href="#race-${last.id}-result">${day(last)} ${last.no}R 1착 ${winnerOf(last).gate}번 ${esc(name(winnerOf(last)))}, 단승 ${winnerOf(last).odds.toFixed(1)}배</a></div>` : ''}</div>
-<aside class="box"><h2>나의 예상 기록</h2><div>${picksOn ? `<label class="nick">내 닉네임<input id="my-name" maxlength="12" autocomplete="nickname" placeholder="한 번만 적으면 돼요" data-nick value="${esc(Picks.name())}"></label><p class="note" id="nick-msg" role="status">${Picks.name() ? '예상과 댓글에 자동으로 들어가요.' : '적어 두면 예상과 댓글에 자동으로 들어가요.'}</p>` : ''}<div class="row"><span>◎ 적중</span><span class="big">${mineHit}<small style="font-size:15px"> / ${mine.length}경기</small></span></div>
+<aside class="box"><a class="newbie" href="#guide">경마가 처음이세요? 입문 안내 보기 ›</a><h2>나의 예상 기록</h2><div>${picksOn ? `<label class="nick">내 닉네임<input id="my-name" maxlength="12" autocomplete="nickname" placeholder="한 번만 적으면 돼요" data-nick value="${esc(Picks.name())}"></label><p class="note" id="nick-msg" role="status">${Picks.name() ? '예상과 댓글에 자동으로 들어가요.' : '적어 두면 예상과 댓글에 자동으로 들어가요.'}</p>` : ''}<div class="row"><span>◎ 적중</span><span class="big">${mineHit}<small style="font-size:15px"> / ${mine.length}경기</small></span></div>
 <div class="row"><span>인을 찍은 경기</span><b>${Object.values(marks).filter(m => Object.keys(m).length).length}경기</b></div>${picksOn ? '<div class="row"><span>이번 주 예상왕</span><a href="#tips"><b id="weekking">확인 중</b></a></div>' : ''}<p class="note">출마표에서 ◎○▲△를 찍으면 이 브라우저에 저장되고, 결과가 나오면 자동으로 채점돼요.</p><p style="margin-top:12px"><a class="btn b" href="#race-${r.id}" style="width:100%">${next ? '다음 경기 예상하기' : '경기 보기'}</a></p></div></aside></div></div>
 <div class="wrap cols"><div>
 <section><h2>주목 레이스</h2><div class="panel"><div class="feat"><div class="pic">${horse(fav[0].key, fav[0].gate)}<b>1번 인기 ${esc(name(fav[0]))}</b></div><div class="in"><h3>${r.no}R ${title(r)} 단승 배당</h3><table class="odds">${fav.slice(0, 4).map(h => `<tr><td>${h.pop}번 인기</td><td><b>${esc(name(h))}</b></td><td>${h.odds.toFixed(1)}배</td></tr>`).join('')}</table>${picksOn ? '<p id="votetop"></p>' : ''}<p style="margin-top:10px"><a class="btn" href="#race-${r.id}-tips">예상가 4명의 예상 보기</a></p></div></div>
@@ -120,7 +120,7 @@ function tipsTab(r) {
   return `<section><h2>예상가의 인</h2><div class="yoso">${TIPS.map(t => { const p = picks(t, r), s = record(t); return `<div><h3>${t.name}<small>${t.kind}</small></h3><p class="pt"><b>예상 포인트</b><br>${t.how} 이번 ◎는 ${h1(p[0])}예요.</p>${ticket(p)}<p class="note" style="margin:0 12px 12px">◎ 1착 ${s.win}/${s.n} · 단승 회수율 ${pct(s.back, s.n)}</p></div>`; }).join('')}</div></section>
 ${picksOn ? `<section id="crowd"><h2>방문자 예상</h2><div id="crowdbox" class="panel">방문자 예상을 불러오고 있어요.</div></section>` : ''}
 <section><h2>종합 지지도</h2><div class="panel">${all.map(([g, p]) => { const h = byGate(r, +g); return `<div class="row"><span style="width:140px">${badge(h.gate)} <b>${esc(name(h))}</b></span><span style="flex:1;background:#dedcd3"><span style="display:block;height:18px;background:var(--red);width:${p / 20 * 100}%"></span></span><b>${p}점</b></div>`; }).join('')}<p class="note">◎ 5점, ○ 3점, ▲ 2점, △ 1점으로 더했어요. 만점은 20점이에요.</p></div></section>
-<section><h2>전개 예상</h2><div class="pace">${[...groups].reverse().map(([s, hs]) => `<div><b>${s}</b>${hs.map(h => `${horse(h.key, h.gate)}<p>${esc(name(h))}</p>`).join('')}</div>`).join('')}</div><p class="note">오른쪽이 앞이에요. 도주마가 ${lead}마리라 ${lead >= 4 ? '초반 선두 다툼이 치열할 수 있어요.' : lead <= 1 ? '앞이 느긋하게 흐를 수 있어요.' : '보통 흐름이 예상돼요.'} 각질만 보고 나눈 그림이에요.</p></section>`;
+${groundBox(r)}<section><h2>전개 예상</h2><div class="pace">${[...groups].reverse().map(([s, hs]) => `<div><b>${s}</b>${hs.map(h => `${horse(h.key, h.gate)}<p>${esc(name(h))}</p>`).join('')}</div>`).join('')}</div><p class="note">오른쪽이 앞이에요. 도주마가 ${lead}마리라 ${lead >= 4 ? '초반 선두 다툼이 치열할 수 있어요.' : lead <= 1 ? '앞이 느긋하게 흐를 수 있어요.' : '보통 흐름이 예상돼요.'} 각질만 보고 나눈 그림이에요.</p></section>`;
 }
 const h1 = h => `${h.gate}번 ${esc(name(h))}`;
 function resultTab(r) {
@@ -290,6 +290,33 @@ const entries = () => races.filter(done).flatMap(r => r.lineup.map(h => ({ r, h 
 const COND = [['up', '좋음 (4~5)', c => c >= 4], ['mid', '보통 (3)', c => c === 3], ['down', '나쁨 (1~2)', c => c <= 2]];
 const statRow = (label, s) => `<tr><td class="name">${label}</td><td>${s.n}</td><td>${s.w}</td><td>${s.t}</td><td><b>${pct(s.w, s.n)}</b></td><td>${pct(s.t, s.n)}</td><td>${s.avg?.toFixed(1) ?? '-'}</td><td>${s.pop?.toFixed(1) ?? '-'}</td><td>${s.dq}</td></tr>`;
 const statHead = first => `<tr><th class="name">${first}</th><th>출주</th><th>1착</th><th>3착 이내</th><th>승률</th><th>3착률</th><th>평균 착순</th><th>평균 인기</th><th>실격</th></tr>`;
+/* ---------- 입문 안내 ---------- */
+// 규칙은 사암증권의 공개된 경기 코드에서 확인. sim은 그 코드로 무작위 명단 4,320경기를 돌려 본 결과 (2027-01-01)
+const STYLES = {
+  도주: { where: '맨 앞', how: '초반이 가장 빨라요. 바람을 막아 줄 말이 없어 체력을 아끼지 못하고, 종반에는 가장 느려져요. 초반에 도주마끼리 나란히 붙으면 4초 동안 힘을 더 써요.', sim: [9.3, 29.0, 17] },
+  선행: { where: '선두 3~7m 뒤', how: '앞 무리 바로 뒤에서 처음부터 끝까지 고르게 달려요. 필살기나 돌발 같은 변수가 없으면 가장 강하지만, 탈락하거나 뒤로 달리는 말이 많아요.', sim: [4.8, 16.2, 39] },
+  선입: { where: '선두 7~12m 뒤', how: '가운데에서 체력을 아끼다가 뒤로 갈수록 빨라져요.', sim: [6.8, 23.6, 18] },
+  추입: { where: '선두 12~18m 뒤', how: '초반에는 가장 느리지만 종반에는 가장 빨라요. 마지막 직선에서 역전하고, 중간에 탈락하는 일도 거의 없어요.', sim: [13.9, 33.3, 2] },
+};
+const GROUND = { firm: ['그대로', 79.8], good: ['1% 더', 80.0], soft: ['2.5% 더', 80.2], heavy: ['4% 더', 80.5] };
+const COURSE = [[0, 400, '출발 직선', '140~260m에 첫 언덕'], [400, 800, '1곡선', '몸싸움'], [800, 1200, '뒷직선', '980m 전광판'], [1200, 1600, '2곡선', '몸싸움'], [1600, 2000, '마지막 직선', '1,740~1,860m 언덕']];
+const styleRecord = st => { const a = races.filter(done).flatMap(r => r.lineup.filter(h => style(h) === st)); return { n: a.length, w: a.filter(h => h.rank === 1).length }; };
+function groundBox(r) {
+  const g = GROUND[r.course?.ground]; if (!g) return '';
+  const wet = ['rain', 'snow'].includes(r.course.weather), cnt = Object.keys(STYLES).map(k => `${k} ${r.lineup.filter(h => style(h) === k).length}마리`).join(', ');
+  return `<section><h2>마장 분석</h2><div class="panel"><div class="row"><span>주로 ${GD[r.course.ground]}</span><b>${r.course.ground === 'firm' ? '체력을 더 쓰지 않아요' : `체력을 ${g[0]} 써요`}</b></div><div class="row"><span>평균 우승 시간</span><b>${g[1].toFixed(1)}초쯤</b></div><div class="row"><span>각질 구성</span><b style="text-align:right">${cnt}</b></div><p class="note">날씨(${WX[r.course.weather] || '미정'})는 ${wet ? '주로를 무겁게 만들 뿐이고' : '이번 주로에 이미 반영돼 있고'} 달리기에 따로 영향을 주지 않아요. 주로가 바뀌어도 유리한 각질은 거의 그대로예요. 처음이라면 <a href="#guide">입문 안내</a>를 봐 주세요.</p></div></section>`;
+}
+function guidePage() {
+  const n = races.filter(done).length, who = st => Object.entries(HORSES).filter(([, v]) => v[1] === st);
+  return `<div class="wrap"><section><h2>삼로롱 경마가 처음이세요?</h2><div class="panel"><ol class="steps"><li>도로롱 <b>12마리가 2,000m</b>를 달리고, 1착을 맞히는 경기예요. 1착은 80초쯤에 들어와요.</li><li>출마표에서 먼저 <b>승률</b>과 <b>단승 배당</b>을 보세요. 배당 3.5배는 맞히면 3.5배가 된다는 뜻이고, 낮을수록 이길 가능성이 높게 본 말이에요.</li><li>그다음 <b>컨디션</b>과 <b>돌발</b>을 보세요. 돌발이 빨간색이면 멈추거나 탈락할 수 있는 확률이에요.</li><li>마음에 드는 말을 골라 ◎(1착 예상), ○, ▲, △ 순서로 찍어 보세요.</li></ol></div></section>
+<section><h2>각질: 어디에서 달리는 말인가</h2><p style="margin-bottom:12px">각질은 말이 달리는 방식이에요. 말마다 정해져 있고 바뀌지 않아요.</p><div class="six two">${Object.entries(STYLES).map(([k, v]) => { const a = styleRecord(k); return `<div class="box"><h2>${k} <small>${v.where}</small></h2><div><p>${v.how}</p><div class="faces">${who(k).map(([key, h]) => `<a href="#horse-${key}">${horse(key, 0)}<small>${h[0]}</small></a>`).join('')}</div><div class="row"><span>모의 경기 1착</span><b>${v.sim[0]}%</b></div><div class="row"><span>모의 경기 3착 이내</span><b>${v.sim[1].toFixed(1)}%</b></div><div class="row"><span>모의 경기 탈락</span><b>${v.sim[2]}%</b></div><div class="row"><span>실제 1착</span><b>${a.w} / ${a.n}번 출전</b></div></div></div>`; }).join('')}</div>
+<p class="note">12마리가 똑같이 강하면 한 마리의 1착 확률은 8.3%예요. 각질보다 말마다 다른 능력의 영향이 커요. 추입 승률이 높은 건 노력가와 백로롱이 강해서이고, 선행이 낮은 건 얀데레와 참전용사가 자주 탈락해서예요.</p></section>
+<section><h2>코스: 어디에서 무슨 일이 생기나</h2><div class="scroll"><div class="course">${COURSE.map(([a, b, t, d]) => `<div class="${t.includes('곡선') ? 'curve' : ''}"><small>${a.toLocaleString()}~${b.toLocaleString()}m</small><b>${t}</b><small>${d}</small></div>`).join('')}</div></div><ul class="tipsl"><li><b>곡선:</b> 바깥쪽을 돌면 더 멀리 달려요. 나란히 붙으면 몸싸움을 하고, 진 말은 바깥으로 밀리고 힘도 더 써요. 스태미나가 좋고 안쪽에 있을수록 유리해요.</li><li><b>언덕:</b> 느려지고 체력을 1.8배로 써요. 스태미나가 좋을수록 덜 느려지고, 수색대, 참전용사, 백로롱은 필살기를 쓰면 언덕에서 느려지지 않아요.</li><li><b>앞말 뒤:</b> 1,400m까지는 앞말의 10m 안에서 따라가면 체력을 15% 아껴요. 그래서 맨 앞 도주마가 가장 지치기 쉬워요.</li><li><b>980m:</b> 전광판 효과가 하나 나와요. <a href="#board">전광판 설명</a></li></ul></section>
+<section><h2>마장: 날씨와 주로</h2><div class="scroll"><table class="tb"><tr><th>주로</th><th>체력 소모</th><th>평균 우승 시간</th><th>맑음, 흐림일 때</th><th>비, 눈일 때</th></tr>${[['firm', 70, 0], ['good', 30, 20], ['soft', 0, 40], ['heavy', 0, 40]].map(([k, a, b]) => `<tr><td><b>${GD[k]}</b></td><td>${GROUND[k][0]}</td><td>${GROUND[k][1].toFixed(1)}초</td><td>${a ? a + '%' : '-'}</td><td>${b ? b + '%' : '-'}</td></tr>`).join('')}</table></div><p class="note">오른쪽 두 칸은 그 날씨에 그 주로가 될 확률이에요. 날씨는 주로를 정할 때만 쓰이고, 달리는 동안에는 영향이 없어요.</p><p style="margin-top:8px"><b>주로는 승부를 거의 바꾸지 않아요.</b> 모의 경기에서 주로가 바뀌어도 각질별 1착 비율은 1%포인트 안팎만 달라졌어요. 실제 경마와 다른 점이에요.</p></section>
+<section><h2>컨디션: 승부에 크게 영향을 줘요</h2><div class="scroll"><table class="tb"><tr><th>컨디션</th>${[1, 2, 3, 4, 5].map(c => `<th>${cond(c)}</th>`).join('')}</tr><tr><td><b>모의 경기 1착</b></td>${[3.8, 5.8, 7.7, 11.1, 15.2].map(x => `<td>${x}%</td>`).join('')}</tr><tr><td><b>필살기 확률</b></td>${[1, 2, 3, 4, 5].map(c => `<td>${skillRate(c)}%</td>`).join('')}</tr></table></div><p class="note">컨디션이 한 칸 오르면 스피드와 스태미나가 2%씩 좋아지고 필살기도 더 잘 나와요.</p></section>
+<section><h2>숫자는 어디서 나왔나요?</h2><p>규칙은 사암증권의 도움말과 공개된 경기 코드에서 확인했어요. 모의 경기는 그 코드로 무작위 명단 4,320경기를 돌려 본 결과예요. 실제 경기는 아직 ${n}경기뿐이라 실제 1착 수만 보고 판단하기는 일러요. 2027년 1월 1일 기준이고, 사암증권이 규칙을 바꾸면 달라질 수 있어요.</p></section></div>`;
+}
+
 /* ---------- 필살기 정리 ---------- */
 const chance = ch => Math.round((1 - (1 - PROB[ch]) ** 2) * 100);
 const NEWS = [['폭락 곰', '앞선 셋이 1.5초 느려져요', 'bear', '앞선 셋 느려짐'], ['급등 황소', '뒤처진 넷이 1.5초 빨라져요', 'bull', '뒤처진 넷 빨라짐'], ['서킷브레이커', '모두 1.5초 멈춰요', 'halt', '모두 멈춤'], ['배당 소나기', '셋이 체력을 되찾고 1.5초 빨라져요', 'coins', '셋 체력 회복'], ['필살기 대방출', '다섯이 한꺼번에 필살기를 써요. 자기 필살기는 따로 남아요', 'storm', '다섯이 필살기'], ['결승선 바꾸기', '출발점이 새 결승선이 되고 모두 돌아서 달려요. 뒤에 있던 말이 앞이 돼요', 'flip', '뒤가 앞이 됨']];
@@ -346,10 +373,10 @@ function render(scroll) {
   const [p, id, tab = ''] = (location.hash.slice(1) || 'top').split('-'), r = p === 'race' && races.find(x => x.id === +id);
   view = r || null;
   const page = r ? 'races' : p === 'horse' ? 'horses' : p;
-  $('#nav').innerHTML = [['top', '홈'], ['races', '레이스'], ['tips', '예상'], ['stats', '분석'], ['skills', '필살기'], ['horses', '말 도감'], ['board', '전광판']].map(([k, l]) => `<a href="#${k}" class="${page === k ? 'on' : ''}">${l}</a>`).join('');
+  $('#nav').innerHTML = [['top', '홈'], ['guide', '입문'], ['races', '레이스'], ['tips', '예상'], ['stats', '분석'], ['skills', '필살기'], ['horses', '말 도감'], ['board', '전광판']].map(([k, l]) => `<a href="#${k}" class="${page === k ? 'on' : ''}">${l}</a>`).join('');
   const base = r || nextRace() || latest() || races.at(-1);
   $('#strip').innerHTML = base ? races.filter(x => x.raceDate === base.raceDate).map(raceLink).join('') : '';
-  $('#main').innerHTML = r ? racePage(r, tab) : p === 'races' ? racesPage() : p === 'tips' ? tipsPage() : p === 'stats' ? statsPage() : p === 'skills' ? skillsPage() : p === 'board' ? boardPage() : p === 'horses' ? horsesPage(query) : p === 'horse' && Object.hasOwn(HORSES, id) ? horsePage(id) : home();
+  $('#main').innerHTML = r ? racePage(r, tab) : p === 'races' ? racesPage() : p === 'tips' ? tipsPage() : p === 'stats' ? statsPage() : p === 'skills' ? skillsPage() : p === 'board' ? boardPage() : p === 'guide' ? guidePage() : p === 'horses' ? horsesPage(query) : p === 'horse' && Object.hasOwn(HORSES, id) ? horsePage(id) : home();
   if ($('#crowdbox')) crowd(r); if (picksOn && $('[data-vote]')) showVotes(r); if (picksOn && $('#votetop')) showVotes(base); if ($('#people')) people(); if ($('#talk')) talk(r); if ($('#weekking')) weekKing(); if ($('#replay')) replay(r); else if (r && done(r)) lightDone(r); if ($('#verify')) verify(r);
   const u = kst(updatedAt); $('#stamp').textContent = `데이터 기준: ${u.getUTCMonth() + 1}월 ${u.getUTCDate()}일 ${two(u.getUTCHours())}:${two(u.getUTCMinutes())} (한국 시간)`;
   count(); if (scroll) scrollTo(0, 0);
