@@ -51,5 +51,5 @@ const Picks = (() => {
       if (!r.ok) throw new Error(r.status);
     },
   };
-  return { talk, on: !!(projectId && apiKey), uid: () => me.uid, name: () => me.name || '', list, save };
+  return { talk, on: !!(projectId && apiKey), uid: () => me.uid, name: () => me.name || '', setName: v => { me.name = v.trim().slice(0, 12); keep(); }, list, save };
 })();
