@@ -148,21 +148,24 @@ async function replay(r) {
   const hs = r.lineup, by = Object.fromEntries(hs.map(h => [h.id, h])), end = (d.x.length - 1) * .2;
   const W = innerWidth < 600 ? 600 : 1000, outAt = {}; d.events.forEach(e => { if (e.k === 'out') outAt[e.id] = e.t / 10; });
   const text = e => { const h = by[e.id]; if (!h) return ''; const v = HORSES[h.key] || []; const more = e.k === 'skill' ? `, ${v[3]}` : e.k === 'event' && !['black', 'white', 'normal'].includes(h.key) ? `, ${v[4]}` : ''; const hit = (e.hit || []).map(i => by[i]).filter(Boolean).map(name).join(', '); return `${h.gate}번 ${name(h)} ${EV[e.k] || e.k}${more}${hit ? ` (상대: ${hit})` : ''}`; };
-  box.innerHTML = `<div class="stage paused" id="stage" style="margin-top:12px"><svg viewBox="0 0 ${W} 400" role="img" aria-label="경주 리플레이"><rect width="1000" height="90" fill="#8fcdf0"/><path d="M0 90V62q120-34 250-8t260-6 250 4 240-6v44z" fill="#4f9560"/><rect y="86" width="1000" height="314" fill="#65ad55"/><g id="poles"></g><path d="M0 100h1000M0 388h1000" stroke="#fff" stroke-width="5"/><g id="pack"></g><g id="map"><rect x="60" y="14" width="${W - 120}" height="26" rx="13" fill="#17171acc"/>${hs.map(h => `<circle r="8" cy="27" id="dot${h.gate}" fill="${FRAME[frameOf(h.gate) - 1][0]}" stroke="#fff"/>`).join('')}<path d="M${W - 80} 14v26" stroke="#ffd52e" stroke-width="4"/></g></svg></div>
+  box.innerHTML = `<div class="stage paused" id="stage" style="margin-top:12px"><svg viewBox="0 0 ${W} 400" role="img" aria-label="경주 리플레이"><rect width="1000" height="90" fill="#8fcdf0"/><path d="M0 90V62q120-34 250-8t260-6 250 4 240-6v44z" fill="#4f9560"/><rect y="86" width="1000" height="314" fill="#65ad55"/><g id="poles"></g><path d="M0 100h1000M0 388h1000" stroke="#fff" stroke-width="5"/><g id="pack"></g><g id="map"><rect x="60" y="14" width="${W - 120}" height="26" rx="13" fill="#17171acc"/>${hs.map(h => `<circle r="8" cy="27" id="dot${h.gate}" fill="${FRAME[frameOf(h.gate) - 1][0]}" stroke="#fff"/>`).join('')}<path d="M${W - 80} 14v26" stroke="#ffd52e" stroke-width="4"/></g></svg><p id="notice" role="status"></p></div>
 <div class="ctl"><button class="btn" id="play">재생</button><input type="range" id="seek" aria-label="재생 위치" min="0" max="${end}" step="0.1" value="0"><span id="clock" style="font-variant-numeric:tabular-nums"></span>${[1, 2, 4].map(s => `<button class="chip ${s === 2 ? 'on' : ''}" data-speed="${s}">${s}배속</button>`).join('')}</div>
 <div class="live"><div class="box"><h2>실시간 순위</h2><ol id="order"></ol></div><div class="box"><h2>경주 중계</h2><ol id="log"></ol></div></div>`;
   $('#pack').innerHTML = [...hs].sort((a, b) => d.y[60][a.gate - 1] - d.y[60][b.gate - 1]).map(h => `<g id="h${h.gate}"><ellipse cx="50" cy="66" rx="36" ry="4" fill="#1d4d2566"/>${horseBody(h.key, h.gate, true)}<text id="b${h.gate}" x="50" y="-26" text-anchor="middle" font-size="15" font-weight="900" fill="#1f2126" stroke="#fff" stroke-width="4" paint-order="stroke"></text></g>`).join('');
   const G = hs.map(h => ({ h, g: $(`#h${h.gate}`), b: $(`#b${h.gate}`), dot: $(`#dot${h.gate}`) }));
   let t = 0, on = false, speed = 2, prev = 0, raf = 0, shown = -1, ord = '';
+  const flips = new Set(d.events.filter(e => e.k === 'flip').map(e => d.x.findIndex((a, i) => i && Math.abs(i * .2 - e.t / 10) < 2 && a.some((v, n) => Math.abs(v - d.x[i - 1][n]) > 200))));
+  const NOTICE = { flip: '결승선이 반대쪽으로 바뀌었어요! 순위가 뒤집혀요', halt: '서킷브레이커! 모두 잠깐 멈춰요' };
   const draw = () => {
-    const f = Math.min(t / .2, d.x.length - 1), i = Math.floor(f), j = Math.min(i + 1, d.x.length - 1), k = f - i;
+    const f = Math.min(t / .2, d.x.length - 1), i = Math.floor(f), j = Math.min(i + 1, d.x.length - 1), k = flips.has(j) ? 0 : f - i; // 결승선이 바뀌는 순간은 이어 그리지 않는다
     const X = hs.map((_, n) => d.x[i][n] + (d.x[j][n] - d.x[i][n]) * k), Y = hs.map((_, n) => d.y[i][n] + (d.y[j][n] - d.y[i][n]) * k);
-    const gone = h => outAt[h.id] != null && t >= outAt[h.id], cam = Math.max(Math.min(Math.max(...X), GOAL + 300) - W * 2, -500), px = x => (x - cam) * .38;
+    const gone = h => outAt[h.id] != null && t >= outAt[h.id], live = X.filter((_, n) => !gone(hs[n])), cam = Math.max(Math.min(Math.max(...(live.length ? live : X)), GOAL + 300) - W * 2, -500), px = x => (x - cam) * .38;
     G.forEach(({ h, g, b, dot }, n) => {
       g.setAttribute('transform', `translate(${px(X[n]) - 95} ${84 + Y[n] * 4}) scale(.95)`); g.style.opacity = gone(h) ? .35 : 1;
       dot.setAttribute('cx', 80 + Math.min(X[n], GOAL) / GOAL * (W - 160)); dot.style.opacity = gone(h) ? .3 : 1;
       const e = d.events.findLast(e => e.id === h.id && e.t / 10 <= t && t - e.t / 10 < 2); b.textContent = e ? EV[e.k] || e.k : '';
     });
+    const nt = d.events.findLast(e => NOTICE[e.k] && e.t / 10 <= t && t - e.t / 10 < 4); $('#notice').textContent = nt ? NOTICE[nt.k] : '';
     let p = ''; for (let m = Math.ceil(cam / 1000) * 1000; m < cam + 2700; m += 1000) p += m === GOAL ? `<path d="M${px(m)} 100v288" stroke="#fff" stroke-width="16"/><path d="M${px(m)} 100v288" stroke="#d2323a" stroke-width="16" stroke-dasharray="16"/>` : m >= 0 && m < GOAL ? `<path d="M${px(m)} 88v300" stroke="#ffffff30" stroke-width="5"/><text x="${px(m) + 8}" y="82" font-size="15" font-weight="700" fill="#fff">${m / GOAL * 100}%</text>` : '';
     $('#poles').innerHTML = p;
     const fin = h => h.sec != null && !h.dq && t >= h.sec, list = [...hs].sort((a, b) => gone(a) - gone(b) || fin(b) - fin(a) || (fin(a) ? a.sec - b.sec : X[b.gate - 1] - X[a.gate - 1]));
@@ -170,7 +173,8 @@ async function replay(r) {
     const c = d.events.filter(e => e.t / 10 <= t).length; if (c !== shown) { shown = c; $('#log').innerHTML = d.events.slice(0, c).reverse().map(e => `<li><b>${(e.t / 10).toFixed(1)}초</b>${esc(text(e))}</li>`).join('') || '<li>재생을 누르면 중계가 시작돼요.</li>'; }
     $('#clock').textContent = `${t.toFixed(1)} / ${end.toFixed(1)}초`; $('#seek').value = t;
   };
-  const step = now => { if (!on) return; t = Math.min(t + (now - prev) / 1000 * speed, end); prev = now; draw(); if (t >= end) set(false); else raf = requestAnimationFrame(step); };
+  // 첫 프레임의 시각은 누른 시각보다 이를 수 있어 음수를 막고, 탭을 떠났다 와도 건너뛰지 않게 한다
+  const step = now => { if (!on) return; t = Math.min(t + Math.min(Math.max(now - prev, 0), 250) / 1000 * speed, end); prev = now; draw(); if (t >= end) set(false); else raf = requestAnimationFrame(step); };
   const set = v => { on = v; $('#play').textContent = v ? '멈춤' : t >= end ? '다시 보기' : '재생'; $('#stage').classList.toggle('paused', !v); cancelAnimationFrame(raf); if (v) { if (t >= end) t = 0; prev = performance.now(); raf = requestAnimationFrame(step); } };
   $('#play').onclick = () => set(!on);
   $('#seek').oninput = e => { t = +e.target.value; draw(); if (!on) set(false); };
