@@ -90,7 +90,7 @@ ${others.length ? `<div class="mini">${others.map(x => `<a href="#race-${x.id}">
 }
 function hitCard(r) {
   const w = winnerOf(r), hits = TIPS.filter(t => picks(t, r)[0] === w), t = hits[0] || TIPS.find(t => picks(t, r).includes(w)) || TIPS[0], p = picks(t, r);
-  return `<div class="hit"><header><span class="r">${r.no}R</span><div style="flex:1"><b>${title(r)}</b><br><small>${day(r)} ${time(r)} · ${course(r)}</small></div><b class="hot">${hits.length ? `${hits.length}명 ◎ 적중` : '◎ 적중 없음'}</b></header><div class="in">${horse(w.key, w.gate)}<div><b style="font-size:18px">1착 ${w.gate}번 ${esc(name(w))}</b><br>${w.pop}번 인기 · 단승 <b class="hot">${w.odds.toFixed(1)}배</b></div><div>${ticket(p)}<small>${t.name}의 예상${hits.includes(t) ? ' (적중)' : ''}</small></div><a class="btn g" href="#race-${r.id}-replay">리플레이</a></div></div>`;
+  return `<div class="hit"><header><span class="r">${r.no}R</span><div style="flex:1"><b>${title(r)}</b><br><small>${day(r)} ${time(r)} · ${course(r)}</small></div><b class="hot">${hits.length ? `${hits.length}명 ◎ 적중` : '◎ 적중 없음'}</b></header><div class="in">${horse(w.key, w.gate)}<div><b class="first">1착 ${h1(w)}</b><br>${w.pop}번 인기 · 단승 <b class="hot">${w.odds.toFixed(1)}배</b><ul class="placed">${r.lineup.filter(h => h !== w && !h.dq && h.rank <= 3).sort((a, b) => a.rank - b.rank).map(h => `<li>${horse(h.key, h.gate)}<b>${h.rank}착</b> ${h1(h)} <small>${h.pop}번 인기</small></li>`).join('')}</ul></div><div>${ticket(p)}<small>${t.name}의 예상${hits.includes(t) ? ' (적중)' : ''}</small></div><a class="btn g" href="#race-${r.id}-replay">리플레이</a></div></div>`;
 }
 function racesPage() {
   const days = [...new Set(races.map(r => r.raceDate))].reverse();
