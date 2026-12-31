@@ -1,0 +1,17 @@
+name: 경기 종료 기다리기
+on:
+  push: { branches: [main], paths: [watch.mjs, .github/workflows/watch.yml] }
+  schedule: [{ cron: '7,27,47 * * * *' }]
+  workflow_dispatch:
+permissions: { contents: read, actions: write }
+concurrency: { group: race-watch, cancel-in-progress: false }
+jobs:
+  watch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node watch.mjs
+        env: { GH_TOKEN: '${{ github.token }}' }
