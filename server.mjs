@@ -47,7 +47,7 @@ export async function update() {
   return byId.size;
 }
 
-const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp' };
 async function handle(req, res) {
   try {
     const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);

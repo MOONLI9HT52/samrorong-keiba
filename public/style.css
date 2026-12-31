@@ -73,9 +73,9 @@ section{padding-block:26px 0}section>h2,.t{font-size:19px;margin-bottom:10px;dis
 dl{display:grid;grid-template-columns:7em 1fr;margin:0;border-top:1px solid var(--line)}dt,dd{margin:0;padding:9px 10px;border-bottom:1px solid var(--line)}dt{background:#e9edf8;font-weight:700}
 .hash{overflow-wrap:anywhere;word-break:break-all;font-size:13px}
 footer{background:#e9e8e3;margin-top:44px;padding-block:22px;font-size:14px}footer p+p{margin-top:6px}
-@keyframes a{50%{transform:rotate(26deg)}}@keyframes b{50%{transform:rotate(-26deg)}}@keyframes hop{50%{transform:translateY(-4px)}}
-.run{animation:hop .36s infinite}.run .l1{animation:a .36s infinite;transform-origin:35px 48px}.run .l2{animation:b .36s infinite;transform-origin:60px 48px}
+@keyframes swap{0%,49%{opacity:1}50%,100%{opacity:0}}@keyframes hop{50%{transform:translateY(-4px)}}
+.run{animation:hop .36s infinite}.p1{animation:swap .36s infinite}.p2{animation:swap .36s -.18s infinite}
 .paused .run,.paused .run *{animation-play-state:paused}
 @media(max-width:860px){.cols,.prof{grid-template-columns:minmax(0,1fr)}.hit .in{grid-template-columns:80px minmax(0,1fr)}.hit .in>.horse{width:80px}.hit .in .btn,.hit .in>:nth-child(3){grid-column:1/-1}}
 @media(max-width:600px){.head{flex-wrap:wrap;gap:8px 12px}#find{order:3;flex-basis:100%;max-width:none}.ext{margin-left:auto}nav a{padding-inline:13px}.hero{height:330px}.cap h1{font-size:27px}.feat,.live{grid-template-columns:minmax(0,1fr)}.tb{font-size:14px}.tb .name{position:sticky;left:0;z-index:1}.tb .horse{width:40px}.tabs a{padding-inline:14px}}
-@media(prefers-reduced-motion:reduce){.run,.run *{animation:none}}
+@media(prefers-reduced-motion:reduce){.run,.run *{animation:none}.p2{display:none}}
