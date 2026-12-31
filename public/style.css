@@ -82,3 +82,4 @@ footer{background:#e9e8e3;margin-top:44px;padding-block:22px;font-size:14px}foot
 @media(max-width:860px){.cols,.prof{grid-template-columns:minmax(0,1fr)}.hit .in{grid-template-columns:80px minmax(0,1fr)}.hit .in>.horse{width:80px}.hit .in .btn,.hit .in>:nth-child(3){grid-column:1/-1}}
 @media(max-width:600px){.pf .wide{grid-column:1/-1!important}.head{flex-wrap:wrap;gap:8px 12px}#find{order:3;flex-basis:100%;max-width:none}.ext{margin-left:auto}nav a{padding-inline:13px}.hero{height:330px}.cap h1{font-size:27px}.feat,.live{grid-template-columns:minmax(0,1fr)}.tb{font-size:14px}.tb .name{position:sticky;left:0;z-index:1}.tb .horse{width:40px}.tabs a{padding-inline:14px}}
 @media(prefers-reduced-motion:reduce){.run,.run *{animation:none}.p2{display:none}}
+.good{color:var(--blue)}.bad{color:var(--red)}.tb.skills td:nth-child(2),.tb.skills td:nth-child(3){text-align:left;min-width:190px}.note a{color:var(--blue);text-decoration:underline}

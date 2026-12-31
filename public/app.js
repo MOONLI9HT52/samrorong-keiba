@@ -17,23 +17,25 @@ const regular = r => [0, 1, 3, 5].includes(kst(r.startAtMs).getUTCDay()) && ['14
 const title = r => regular(r) ? '정규 경기' : '시범 경기';
 const course = r => `${WX[r.course?.weather] || '날씨 미정'} · 주로 ${GD[r.course?.ground] || '미정'}`;
 const name = h => (HORSES[h.key] || [h.key])[0], style = h => (HORSES[h.key] || [])[1] || '';
-const act = h => h.ch && !['normal', 'black', 'white'].includes(h.key) ? 1 - (1 - (PROB[h.ch] || 0)) ** 2 : null;
+// 돌발 행동 확률: 앞 절반과 뒤 절반에 한 번씩 굴린다. 경찰은 로켓이 있을 때만. 필살기는 컨디션으로 정해진다.
+const act = h => h.ch && !['normal', 'black', 'white'].includes(h.key) && !h.calm ? 1 - (1 - (PROB[h.ch] || 0)) ** 2 : null;
+const skillRate = c => [50, 60, 70, 80, 90][c - 1];
 const done = r => r.status === 'settled' && r.result;
 const state = r => r.status === 'cancelled' ? '취소' : done(r) ? '결과 확정' : Date.now() >= r.startAtMs ? '결과 대기' : Date.now() >= r.closeAtMs ? '마감' : '발주 전';
 function prep(list) {
   const n = {};
   for (const r of list) {
     n[r.raceDate] = r.no = (n[r.raceDate] || 0) + 1;
-    r.lineup.forEach((h, i) => { h.gate = i + 1; h.win = h.winPpm / 1e4; h.odds = h.oddsX100 / 100; });
+    r.lineup.forEach((h, i) => { h.gate = i + 1; h.calm = h.key === 'police' && !r.lineup.some(x => x.key === 'rocket'); h.win = h.winPpm / 1e4; h.odds = h.oddsX100 / 100; });
     [...r.lineup].sort((a, b) => b.winPpm - a.winPpm || a.gate - b.gate).forEach((h, i) => h.pop = i + 1);
     if (done(r)) r.lineup.forEach(h => { h.dq = r.result.dq.includes(h.id); h.rank = r.result.winners.includes(h.id) ? 1 : r.result.order.indexOf(h.id) + 1; h.sec = r.result.finish[h.id]; });
   }
   return list;
 }
-const power = h => (GP[h.sp] ?? 0) * 1.4 + (GP[h.st] ?? 0) + (act(h) ?? .5) * 3 + h.cond * .6;
+const power = h => (GP[h.sp] ?? 0) * 1.4 + (GP[h.st] ?? 0) + (act(h) ?? 0) * (EFFECT[h.key]?.[2] ?? 0) * 3 + h.cond * .6;
 const TIPS = [
   { id: 'data', name: '승률박사', kind: '데이터파', key: 'office', how: '공개된 예상 승률이 높은 순서로 고릅니다.', f: h => h.win },
-  { id: 'power', name: '등급감정사', kind: '능력파', key: 'veteran', how: '스피드 1.4배, 스태미나, 필살기 발동 확률, 컨디션을 점수로 더합니다.', f: power },
+  { id: 'power', name: '등급감정사', kind: '능력파', key: 'veteran', how: '스피드 1.4배, 스태미나, 컨디션을 점수로 더하고, 돌발 행동이 이로우면 더하고 해로우면 뺍니다.', f: power },
   { id: 'cond', name: '조교요정', kind: '컨디션파', key: 'effort', how: '컨디션이 좋은 말부터 고르고, 같으면 능력 점수를 봅니다.', f: h => h.cond * 100 + power(h) },
   { id: 'upset', name: '한방인생', kind: '이변파', key: 'electric', how: '배당 8배 이상인 말 가운데 승률이 높은 순서로 고릅니다.', f: h => (h.odds >= 8 ? 1000 : 0) + h.win },
 ];
@@ -107,8 +109,8 @@ function entry(r) {
   const S = { gate: ['마번순', (a, b) => a.gate - b.gate], pop: ['인기순', (a, b) => a.pop - b.pop], power: ['능력순', (a, b) => power(b) - power(a)], cond: ['컨디션순', (a, b) => b.cond - a.cond || a.pop - b.pop] };
   const m = marks[r.id] || {}, locked = !['발주 전'].includes(state(r));
   return `<div class="tools">${Object.entries(S).map(([k, [l]]) => `<button class="chip ${k === sort ? 'on' : ''}" data-sort="${k}">${l}</button>`).join('')}</div>
-<div class="scroll"><table class="tb"><tr><th>마번</th><th class="name">말</th><th>내 예상</th><th>스피드</th><th>스태미나</th><th>필살기</th><th>컨디션</th><th>승률</th><th>단승</th><th>인기</th>${picksOn ? '<th>◎ 득표</th>' : ''}</tr>${[...r.lineup].sort(S[sort][1]).map(h => `<tr><td>${badge(h.gate)}</td>${cell(h)}<td>${locked ? m[h.gate] || '-' : `<select class="mk" id="mk-${r.id}-${h.gate}" data-mark="${h.gate}" aria-label="${esc(name(h))} 내 예상">${['', ...MARKS].map(x => `<option value="${x}" ${m[h.gate] === x ? 'selected' : ''}>${x || '-'}</option>`).join('')}</select>`}</td><td>${grade(h.sp)}</td><td>${grade(h.st)}</td><td>${grade(h.ch)}${act(h) == null ? '' : `<br><small>${Math.round(act(h) * 100)}%</small>`}</td><td>${cond(h.cond)}</td><td>${h.win.toFixed(1)}%</td><td class="${h.pop <= 3 ? 'hot' : ''}">${h.odds.toFixed(1)}</td><td>${h.pop}</td>${picksOn ? `<td data-vote="${h.gate}"></td>` : ''}</tr>`).join('')}</table></div>
-${picksOn ? '<p class="note"><b id="votesum"></b></p>' : ''}<p class="note">필살기 아래 숫자는 등급으로 계산한 발동 확률이에요. 내 예상은 ◎부터 △까지 한 마리씩, 발주 2분 전까지 찍을 수 있어요.</p>`;
+<div class="scroll"><table class="tb"><tr><th>마번</th><th class="name">말</th><th>내 예상</th><th>스피드</th><th>스태미나</th><th>돌발</th><th>컨디션</th><th>승률</th><th>단승</th><th>인기</th>${picksOn ? '<th>◎ 득표</th>' : ''}</tr>${[...r.lineup].sort(S[sort][1]).map(h => `<tr><td>${badge(h.gate)}</td>${cell(h)}<td>${locked ? m[h.gate] || '-' : `<select class="mk" id="mk-${r.id}-${h.gate}" data-mark="${h.gate}" aria-label="${esc(name(h))} 내 예상">${['', ...MARKS].map(x => `<option value="${x}" ${m[h.gate] === x ? 'selected' : ''}>${x || '-'}</option>`).join('')}</select>`}</td><td>${grade(h.sp)}</td><td>${grade(h.st)}</td><td>${act(h) == null ? '없음' : `<b class="${EFFECT[h.key]?.[2] > 0 ? 'good' : 'bad'}">${Math.round(act(h) * 100)}%</b>`}</td><td>${cond(h.cond)}</td><td>${h.win.toFixed(1)}%</td><td class="${h.pop <= 3 ? 'hot' : ''}">${h.odds.toFixed(1)}</td><td>${h.pop}</td>${picksOn ? `<td data-vote="${h.gate}"></td>` : ''}</tr>`).join('')}</table></div>
+${picksOn ? '<p class="note"><b id="votesum"></b></p>' : ''}<p class="note">돌발은 돌발 행동이 나올 확률이에요. 파란색은 이로운 것, 빨간색은 해로운 것이고, 자세한 효과는 <a href="#skills">필살기 정리</a>에 있어요. 내 예상은 ◎부터 △까지 한 마리씩, 발주 2분 전까지 찍을 수 있어요.</p>`;
 }
 function tipsTab(r) {
   const groups = ['도주', '선행', '선입', '추입'].map(s => [s, r.lineup.filter(h => style(h) === s)]), pts = {};
@@ -135,7 +137,7 @@ function horsesPage(q) {
 }
 function horsePage(k) {
   const v = HORSES[k], t = tally(k), [st, sp, ch] = v[2].split(','), up = races.filter(r => state(r) === '발주 전' && r.lineup.some(h => h.key === k));
-  return `<div class="wrap"><div class="prof"><div class="pic">${horse(k, 0)}</div><div><h1 style="margin-bottom:10px">${v[0]}</h1><dl><dt>각질</dt><dd>${v[1]}</dd><dt>기본 등급</dt><dd>스피드 ${grade(sp)} 스태미나 ${grade(st)} 필살 ${grade(ch)}</dd><dt>필살기</dt><dd>${v[3]}</dd><dt>${['black', 'white'].includes(k) ? '특징' : '돌발 행동'}</dt><dd>${v[4]}</dd><dt>통산</dt><dd>${t.n}전 ${t.w}승 · 3착 이내 ${t.t}회 · 실격 ${t.dq}회</dd></dl></div></div>
+  return `<div class="wrap"><div class="prof"><div class="pic">${horse(k, 0)}</div><div><h1 style="margin-bottom:10px">${v[0]}</h1><dl><dt>각질</dt><dd>${v[1]}</dd><dt>기본 등급</dt><dd>스피드 ${grade(sp)} 스태미나 ${grade(st)}</dd><dt>필살기</dt><dd><b>${v[3]}</b><br>${EFFECT[k][0]}</dd><dt>${['black', 'white'].includes(k) ? '특징' : '돌발 행동'}</dt><dd>${['black', 'white', 'normal'].includes(k) ? EFFECT[k][1] : `<b>${v[4]}</b> ${chance(ch)}%<br>${EFFECT[k][1]}`}</dd><dt>통산</dt><dd>${t.n}전 ${t.w}승 · 3착 이내 ${t.t}회 · 실격 ${t.dq}회</dd></dl></div></div>
 ${up.length ? `<section><h2>출주 예정</h2><div class="mini" style="margin:0">${up.map(r => { const h = r.lineup.find(h => h.key === k); return `<a href="#race-${r.id}"><b>${day(r)} ${time(r)} ${r.no}R</b><br>${h.gate}번 · ${h.pop}번 인기 · ${h.odds.toFixed(1)}배</a>`; }).join('')}</div></section>` : ''}
 ${horseStats(k)}<section><h2>경기 기록</h2>${t.n ? `<div class="scroll"><table class="tb"><tr><th>경기</th><th>마장</th><th>마번</th><th>착순</th><th>타임</th><th>인기</th><th>단승</th></tr>${runs(k).map(({ r, h }) => `<tr><td><a href="#race-${r.id}-result" style="color:var(--blue);font-weight:700;white-space:nowrap">${day(r)} ${r.no}R</a></td><td style="white-space:nowrap">${course(r)}</td><td>${badge(h.gate)}</td><td><b>${h.dq ? '실격' : h.rank}</b></td><td>${h.sec?.toFixed(3) ?? '-'}</td><td>${h.pop}</td><td>${h.odds.toFixed(1)}</td></tr>`).join('')}</table></div>` : '<p>아직 완주 기록이 없어요.</p>'}</section></div>`;
 }
@@ -283,6 +285,16 @@ const entries = () => races.filter(done).flatMap(r => r.lineup.map(h => ({ r, h 
 const COND = [['up', '좋음 (4~5)', c => c >= 4], ['mid', '보통 (3)', c => c === 3], ['down', '나쁨 (1~2)', c => c <= 2]];
 const statRow = (label, s) => `<tr><td class="name">${label}</td><td>${s.n}</td><td>${s.w}</td><td>${s.t}</td><td><b>${pct(s.w, s.n)}</b></td><td>${pct(s.t, s.n)}</td><td>${s.avg?.toFixed(1) ?? '-'}</td><td>${s.pop?.toFixed(1) ?? '-'}</td><td>${s.dq}</td></tr>`;
 const statHead = first => `<tr><th class="name">${first}</th><th>출주</th><th>1착</th><th>3착 이내</th><th>승률</th><th>3착률</th><th>평균 착순</th><th>평균 인기</th><th>실격</th></tr>`;
+/* ---------- 필살기 정리 ---------- */
+const chance = ch => Math.round((1 - (1 - PROB[ch]) ** 2) * 100);
+const NEWS = [['폭락 곰', '앞선 셋이 1.5초 느려져요'], ['급등 황소', '뒤처진 넷이 1.5초 빨라져요'], ['서킷브레이커', '모두 1.5초 멈춰요'], ['배당 소나기', '셋이 체력을 되찾고 1.5초 빨라져요'], ['필살기 대방출', '다섯이 한꺼번에 필살기를 써요. 자기 필살기는 따로 남아요'], ['결승선 바꾸기', '출발점이 새 결승선이 되고 모두 돌아서 달려요. 뒤에 있던 말이 앞이 돼요']];
+function skillsPage() {
+  return `<div class="wrap"><section><h2>필살기와 돌발 행동은 어떻게 나오나요?</h2><div class="cols" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">
+<div class="box"><h2>필살기</h2><div><p>누구나 하나씩 있고, 한 경기에 한 번까지 나와요. 확률은 <b>컨디션</b>으로만 정해져요.</p><p style="margin:8px 0">${[1, 2, 3, 4, 5].map(c => `<span class="row"><span>컨디션 ${c}</span><b>${skillRate(c)}%</b></span>`).join('')}</p><p>300m부터 1,720m 사이에서 나와요. 선두에서 멀리 떨어져 있을수록 더 크게 빨라져요.</p></div></div>
+<div class="box"><h2>돌발 행동</h2><div><p>앞 절반과 뒤 절반에 한 번씩 굴리고, 한 경기에 한 번까지만 나와요. 확률은 <b>말마다</b> 달라요.</p><p style="margin-top:8px">이로운 말은 다섯 마리(로켓, 노력가, 전기, 나무꾼, 로켓과 함께 나온 경찰)뿐이에요. 나머지는 멈추거나 뒤로 달리거나 탈락해요. 보통, 흑로롱, 백로롱은 돌발 행동이 없어요.</p></div></div></div></section>
+<section><h2>말 20마리 정리</h2><div class="scroll"><table class="tb skills"><tr><th class="name">말</th><th>필살기</th><th>돌발 행동</th><th>돌발 확률</th></tr>${Object.entries(HORSES).map(([k, v]) => { const calm = ['normal', 'black', 'white'].includes(k), e = EFFECT[k], ch = v[2].split(',')[2]; return `<tr>${cell({ key: k, gate: 0 })}<td><b>${v[3]}</b><br>${e[0]}</td><td>${calm ? e[1] : `<b>${v[4]}</b><br>${e[1]}`}</td><td>${calm ? '-' : `<b class="${e[2] > 0 ? 'good' : 'bad'}">${chance(ch)}%</b>${k === 'police' ? '<br><small>로켓이 없으면 0%</small>' : ''}`}</td></tr>`; }).join('')}</table></div><p class="note">파란색은 이로운 돌발, 빨간색은 해로운 돌발이에요. "가까운"은 앞뒤 15m 안이에요.</p></section>
+<section><h2>전광판 속보</h2><div class="panel">${NEWS.map(([a, b]) => `<div class="row"><b>${a}</b><span style="text-align:right">${b}</span></div>`).join('')}<p class="note">선두가 980m를 지나면 여섯 가지 가운데 하나가 떠요.</p></div><p class="note">사암증권의 삼로롱 소개, 도움말과 공개된 경기 코드에서 확인한 내용이에요. 2026년 12월 31일 기준이라 사암증권이 규칙을 바꾸면 달라질 수 있어요.</p></section></div>`;
+}
 function statsPage() {
   const all = entries(), list = all.filter(({ r, h }) => (!cut.weather || r.course?.weather === cut.weather) && (!cut.ground || r.course?.ground === cut.ground) && (!cut.cond || COND.find(c => c[0] === cut.cond)[2](h.cond)));
   const chips = (k, opts) => `<div class="tools" style="padding-block:4px"><b style="width:56px">${{ weather: '날씨', ground: '주로', cond: '컨디션' }[k]}</b>${[['', '전체'], ...opts].map(([v, l]) => `<button class="chip ${cut[k] === v ? 'on' : ''}" data-cut="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
@@ -306,10 +318,10 @@ function render(scroll) {
   const [p, id, tab = ''] = (location.hash.slice(1) || 'top').split('-'), r = p === 'race' && races.find(x => x.id === +id);
   view = r || null;
   const page = r ? 'races' : p === 'horse' ? 'horses' : p;
-  $('#nav').innerHTML = [['top', '홈'], ['races', '레이스'], ['tips', '예상'], ['stats', '분석'], ['horses', '말 도감']].map(([k, l]) => `<a href="#${k}" class="${page === k ? 'on' : ''}">${l}</a>`).join('');
+  $('#nav').innerHTML = [['top', '홈'], ['races', '레이스'], ['tips', '예상'], ['stats', '분석'], ['skills', '필살기'], ['horses', '말 도감']].map(([k, l]) => `<a href="#${k}" class="${page === k ? 'on' : ''}">${l}</a>`).join('');
   const base = r || nextRace() || latest() || races.at(-1);
   $('#strip').innerHTML = base ? races.filter(x => x.raceDate === base.raceDate).map(raceLink).join('') : '';
-  $('#main').innerHTML = r ? racePage(r, tab) : p === 'races' ? racesPage() : p === 'tips' ? tipsPage() : p === 'stats' ? statsPage() : p === 'horses' ? horsesPage(query) : p === 'horse' && Object.hasOwn(HORSES, id) ? horsePage(id) : home();
+  $('#main').innerHTML = r ? racePage(r, tab) : p === 'races' ? racesPage() : p === 'tips' ? tipsPage() : p === 'stats' ? statsPage() : p === 'skills' ? skillsPage() : p === 'horses' ? horsesPage(query) : p === 'horse' && Object.hasOwn(HORSES, id) ? horsePage(id) : home();
   if ($('#crowdbox')) crowd(r); if (picksOn && $('[data-vote]')) showVotes(r); if (picksOn && $('#votetop')) showVotes(base); if ($('#people')) people(); if ($('#talk')) talk(r); if ($('#weekking')) weekKing(); if ($('#replay')) replay(r); if ($('#verify')) verify(r);
   const u = kst(updatedAt); $('#stamp').textContent = `데이터 기준: ${u.getUTCMonth() + 1}월 ${u.getUTCDate()}일 ${two(u.getUTCHours())}:${two(u.getUTCMinutes())} (한국 시간)`;
   count(); if (scroll) scrollTo(0, 0);
