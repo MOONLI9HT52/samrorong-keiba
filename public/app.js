@@ -312,6 +312,15 @@ function skillsPage() {
 <section><h2>말 20마리 정리</h2><div class="scroll"><table class="tb skills"><tr><th class="name">말</th><th>필살기</th><th>돌발 행동</th><th>돌발 확률</th></tr>${Object.entries(HORSES).map(([k, v]) => { const calm = ['normal', 'black', 'white'].includes(k), e = EFFECT[k], ch = v[2].split(',')[2]; return `<tr>${cell({ key: k, gate: 0 })}<td><b>${v[3]}</b><br>${e[0]}</td><td>${calm ? e[1] : `<b>${v[4]}</b><br>${e[1]}`}</td><td>${calm ? '-' : `<b class="${e[2] > 0 ? 'good' : 'bad'}">${chance(ch)}%</b>${k === 'police' ? '<br><small>로켓이 없으면 0%</small>' : ''}`}</td></tr>`; }).join('')}</table></div><p class="note">파란색은 이로운 돌발, 빨간색은 해로운 돌발이에요. "가까운"은 앞뒤 15m 안이에요.</p></section>
 <section><h2>전광판 속보</h2><div class="panel">${NEWS.map(([a, b]) => `<div class="row"><b>${a}</b><span style="text-align:right">${b}</span></div>`).join('')}<p class="note">선두가 980m를 지나면 여섯 가지 가운데 하나가 떠요.</p></div><p class="note">사암증권의 삼로롱 소개, 도움말과 공개된 경기 코드에서 확인한 내용이에요. 2026년 12월 31일 기준이라 사암증권이 규칙을 바꾸면 달라질 수 있어요.</p></section></div>`;
 }
+const NEWS_MORE = {
+  bear: ['그때 1, 2, 3위로 달리던 말이 1.5초 동안 느려져요.', '바로 뒤에서 쫓던 말', '앞에서 달리던 도주마'],
+  bull: ['그때 맨 뒤에 있던 네 마리가 1.5초 동안 빨라져요. 선두에서 멀수록 더 크게 빨라져요.', '뒤처져 있던 말', '앞에서 달리던 말'],
+  halt: ['달리던 말이 모두 1.5초 동안 멈추고, 체력을 조금 되찾아요.', '', ''],
+  coins: ['무작위로 뽑힌 세 마리가 체력을 되찾고 1.5초 동안 빨라져요.', '뽑힌 세 마리', ''],
+  storm: ['앞쪽에 있는 말 가운데 무작위로 다섯 마리까지 뽑혀서 필살기를 한꺼번에 써요. 원래 자기 필살기는 따로 남아요.', '필살기가 센 말', '맨 뒤로 처진 말'],
+  flip: ['출발점이 새 결승선이 되고, 앞뒤 순서가 뒤집혀요. 선두보다 45m 넘게 뒤에 있던 말은 바뀐 걸 모르고 한동안 반대로 달려요.', '선두 바로 뒤에서 쫓던 말', '앞서가던 말'],
+};
+const boardPage = () => `<div class="wrap"><section><h2>전광판 효과 6가지</h2><p style="margin-bottom:12px">선두가 <b>980m</b>를 지나면 전광판에 속보가 하나 떠요. 여섯 가지가 <b>같은 확률</b>로 나오고, 한 경기에 한 번뿐이에요. 무엇이 나올지는 출발 전에 공개되지 않아요.</p><div class="six">${NEWS.map(([a, , k]) => { const [t, good, bad] = NEWS_MORE[k]; return `<div class="box"><h2>${a}</h2><div><p>${t}</p>${good ? `<p><b class="good">유리</b> ${good}</p>` : ''}${bad ? `<p><b class="bad">불리</b> ${bad}</p>` : ''}</div></div>`; }).join('')}</div><p class="note">효과는 사암증권의 도움말과 공개된 경기 코드에서 확인했고, 유리와 불리는 그 규칙을 보고 이 사이트에서 정리한 거예요. 2026년 12월 31일 기준이에요. 말마다 다른 능력은 <a href="#skills">필살기 정리</a>에 있어요.</p></section></div>`;
 function statsPage() {
   const all = entries(), list = all.filter(({ r, h }) => (!cut.weather || r.course?.weather === cut.weather) && (!cut.ground || r.course?.ground === cut.ground) && (!cut.cond || COND.find(c => c[0] === cut.cond)[2](h.cond)));
   const chips = (k, opts) => `<div class="tools" style="padding-block:4px"><b style="width:56px">${{ weather: '날씨', ground: '주로', cond: '컨디션' }[k]}</b>${[['', '전체'], ...opts].map(([v, l]) => `<button class="chip ${cut[k] === v ? 'on' : ''}" data-cut="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
@@ -335,10 +344,10 @@ function render(scroll) {
   const [p, id, tab = ''] = (location.hash.slice(1) || 'top').split('-'), r = p === 'race' && races.find(x => x.id === +id);
   view = r || null;
   const page = r ? 'races' : p === 'horse' ? 'horses' : p;
-  $('#nav').innerHTML = [['top', '홈'], ['races', '레이스'], ['tips', '예상'], ['stats', '분석'], ['skills', '필살기'], ['horses', '말 도감']].map(([k, l]) => `<a href="#${k}" class="${page === k ? 'on' : ''}">${l}</a>`).join('');
+  $('#nav').innerHTML = [['top', '홈'], ['races', '레이스'], ['tips', '예상'], ['stats', '분석'], ['skills', '필살기'], ['horses', '말 도감'], ['board', '전광판']].map(([k, l]) => `<a href="#${k}" class="${page === k ? 'on' : ''}">${l}</a>`).join('');
   const base = r || nextRace() || latest() || races.at(-1);
   $('#strip').innerHTML = base ? races.filter(x => x.raceDate === base.raceDate).map(raceLink).join('') : '';
-  $('#main').innerHTML = r ? racePage(r, tab) : p === 'races' ? racesPage() : p === 'tips' ? tipsPage() : p === 'stats' ? statsPage() : p === 'skills' ? skillsPage() : p === 'horses' ? horsesPage(query) : p === 'horse' && Object.hasOwn(HORSES, id) ? horsePage(id) : home();
+  $('#main').innerHTML = r ? racePage(r, tab) : p === 'races' ? racesPage() : p === 'tips' ? tipsPage() : p === 'stats' ? statsPage() : p === 'skills' ? skillsPage() : p === 'board' ? boardPage() : p === 'horses' ? horsesPage(query) : p === 'horse' && Object.hasOwn(HORSES, id) ? horsePage(id) : home();
   if ($('#crowdbox')) crowd(r); if (picksOn && $('[data-vote]')) showVotes(r); if (picksOn && $('#votetop')) showVotes(base); if ($('#people')) people(); if ($('#talk')) talk(r); if ($('#weekking')) weekKing(); if ($('#replay')) replay(r); else if (r && done(r)) lightDone(r); if ($('#verify')) verify(r);
   const u = kst(updatedAt); $('#stamp').textContent = `데이터 기준: ${u.getUTCMonth() + 1}월 ${u.getUTCDate()}일 ${two(u.getUTCHours())}:${two(u.getUTCMinutes())} (한국 시간)`;
   count(); if (scroll) scrollTo(0, 0);
