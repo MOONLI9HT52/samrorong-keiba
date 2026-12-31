@@ -68,6 +68,8 @@ section{padding-block:26px 0}section>h2,.t{font-size:19px;margin-bottom:10px;dis
 #log{max-height:420px;overflow:auto}#log b{color:var(--blue);font-variant-numeric:tabular-nums;min-width:52px}
 .dex{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}.dex a{border:1px solid var(--line);text-align:center;padding:12px 8px;background:linear-gradient(#e3f2fb 0 92px,#6bb25c 92px 100px,#fff 100px)}.dex .horse{width:110px;display:block;margin:0 auto 20px}
 .prof{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;margin-top:20px}.prof .pic{background:linear-gradient(#bfe2f5 62%,#5aa84c 62%);display:grid;place-items:center;min-height:230px}.prof .pic .horse{width:230px}
+.pf{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;align-items:end}.pf label{font-weight:700;font-size:14px}.pf .wide{grid-column:span 2}.pf input,.pf select{display:block;width:100%;height:44px;font-size:16px;font-weight:400;border:1px solid #bdbbb2;border-radius:4px;background:#fff;padding:0 10px}
+.says{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}.says li{background:#fff;border:1px solid #c6c4bb;padding:10px 14px;overflow-wrap:anywhere}.says .at{float:right;color:var(--sub)}.says span{margin-right:12px;white-space:nowrap;display:inline-block}
 dl{display:grid;grid-template-columns:7em 1fr;margin:0;border-top:1px solid var(--line)}dt,dd{margin:0;padding:9px 10px;border-bottom:1px solid var(--line)}dt{background:#e9edf8;font-weight:700}
 .hash{overflow-wrap:anywhere;word-break:break-all;font-size:13px}
 footer{background:#e9e8e3;margin-top:44px;padding-block:22px;font-size:14px}footer p+p{margin-top:6px}
