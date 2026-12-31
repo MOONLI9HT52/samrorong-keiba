@@ -26,6 +26,7 @@ jobs:
             git commit -m "경기 데이터 갱신"
             git push
           fi
+      - run: sh stamp.sh public
       - uses: actions/upload-pages-artifact@v3
         with: { path: public }
       - id: deploy

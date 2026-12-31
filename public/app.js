@@ -153,7 +153,7 @@ async function replay(r) {
 <div class="live"><div class="box"><h2>실시간 순위</h2><ol id="order"></ol></div><div class="box"><h2>경주 중계</h2><ol id="log"></ol></div></div>`;
   $('#pack').innerHTML = [...hs].sort((a, b) => d.y[60][a.gate - 1] - d.y[60][b.gate - 1]).map(h => `<g id="h${h.gate}"><ellipse cx="50" cy="66" rx="36" ry="4" fill="#1d4d2566"/>${horseBody(h.key, h.gate, true)}<text id="b${h.gate}" x="50" y="-26" text-anchor="middle" font-size="15" font-weight="900" fill="#1f2126" stroke="#fff" stroke-width="4" paint-order="stroke"></text></g>`).join('');
   const G = hs.map(h => ({ h, g: $(`#h${h.gate}`), b: $(`#b${h.gate}`), dot: $(`#dot${h.gate}`) }));
-  let t = 0, on = false, speed = 2, prev = 0, raf = 0, shown = -1, ord = '';
+  let t = 0, on = false, speed = 2, prev = 0, raf = 0, spare = 0, shown = -1, ord = '';
   const flips = new Set(d.events.filter(e => e.k === 'flip').map(e => d.x.findIndex((a, i) => i && Math.abs(i * .2 - e.t / 10) < 2 && a.some((v, n) => Math.abs(v - d.x[i - 1][n]) > 200))));
   const NOTICE = { flip: '결승선이 반대쪽으로 바뀌었어요! 순위가 뒤집혀요', halt: '서킷브레이커! 모두 잠깐 멈춰요' };
   const draw = () => {
@@ -174,12 +174,12 @@ async function replay(r) {
     $('#clock').textContent = `${t.toFixed(1)} / ${end.toFixed(1)}초`; $('#seek').value = t;
   };
   // 첫 프레임의 시각은 누른 시각보다 이를 수 있어 음수를 막고, 탭을 떠났다 와도 건너뛰지 않게 한다
-  const step = now => { if (!on) return; t = Math.min(t + Math.min(Math.max(now - prev, 0), 250) / 1000 * speed, end); prev = now; draw(); if (t >= end) set(false); else raf = requestAnimationFrame(step); };
-  const set = v => { on = v; $('#play').textContent = v ? '멈춤' : t >= end ? '다시 보기' : '재생'; $('#stage').classList.toggle('paused', !v); cancelAnimationFrame(raf); if (v) { if (t >= end) t = 0; prev = performance.now(); raf = requestAnimationFrame(step); } };
+  const step = () => { if (!on) return; const now = performance.now(); cancelAnimationFrame(raf); t = Math.min(t + Math.min(Math.max(now - prev, 0), 250) / 1000 * speed, end); prev = now; draw(); if (t >= end) set(false); else raf = requestAnimationFrame(step); };
+  const set = v => { on = v; $('#play').textContent = v ? '멈춤' : t >= end ? '다시 보기' : '재생'; $('#stage').classList.toggle('paused', !v); cancelAnimationFrame(raf); clearInterval(spare); if (v) { if (t >= end) t = 0; prev = performance.now(); raf = requestAnimationFrame(step); spare = setInterval(() => { if (!document.hidden && performance.now() - prev > 90) step(); }, 50); } }; // spare: 브라우저가 화면 갱신 신호를 주지 않을 때도 재생한다
   $('#play').onclick = () => set(!on);
   $('#seek').oninput = e => { t = +e.target.value; draw(); if (!on) set(false); };
   box.querySelectorAll('[data-speed]').forEach(b => b.onclick = () => { speed = +b.dataset.speed; box.querySelectorAll('[data-speed]').forEach(x => x.classList.toggle('on', x === b)); });
-  stopReplay = () => { on = false; cancelAnimationFrame(raf); };
+  stopReplay = () => { on = false; cancelAnimationFrame(raf); clearInterval(spare); };
   draw();
 }
 async function verify(r) {
@@ -320,7 +320,13 @@ function count() {
 const stateKey = () => races.map(r => r.id + state(r)).join();
 let seen = '', raw = '';
 const busy = () => $('#stage') || $('#pf')?.contains(document.activeElement) || $('#tf'); // 리플레이를 보거나 예상을 적는 중
+const VERSION = new URL(document.currentScript.src).searchParams.get('v'); // 배포할 때 stamp.sh가 붙인다
+async function newer() { // 새 코드가 올라왔으면 한 번만 다시 연다
+  if (!VERSION || busy()) return;
+  try { const res = await fetch('version.txt', { cache: 'no-store' }), v = res.ok ? (await res.text()).trim() : VERSION; if (v === VERSION || busy() || sessionStorage.getItem('samrorong-version') === v) return; sessionStorage.setItem('samrorong-version', v); location.reload(); } catch {}
+}
 async function load() {
+  newer();
   try {
     const res = await fetch('data/races.json', { cache: 'no-cache' }); if (!res.ok) throw 0;
     const j = await res.json(), now = JSON.stringify(j.races); updatedAt = j.updatedAt;
