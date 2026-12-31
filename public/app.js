@@ -197,12 +197,14 @@ async function verify(r) {
 const when = ms => { const d = kst(ms); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`; };
 // 마감 시각은 서버가 찍은 저장 시각(at)과 비교한다. 마감 뒤에 쓰거나 고친 예상은 보여주지 않는다.
 const valid = (r, list) => list.filter(p => p.at < r.closeAtMs && p.picks.length && p.picks.every(g => byGate(r, g)));
-const tallyVotes = list => { const v = {}; list.forEach(p => v[p.picks[0]] = (v[p.picks[0]] || 0) + 1); return Object.entries(v).map(([g, n]) => ({ g: +g, n, p: Math.round(n / list.length * 100) })).sort((a, b) => b.n - a.n || a.g - b.g); };
+const tallyVotes = list => { const v = {}; [...list].sort((a, b) => a.at - b.at).forEach(p => (v[p.picks[0]] ||= []).push(p.name)); return Object.entries(v).map(([g, who]) => ({ g: +g, n: who.length, who, p: Math.round(who.length / list.length * 100) })).sort((a, b) => b.n - a.n || a.g - b.g); };
+// 누가 골랐는지 닉네임으로 보여준다. 많으면 앞의 몇 명만 보이고 누르면 모두 나온다
+const voters = (who, max) => who.length <= max ? `<span class="who">${who.map(esc).join(', ')}</span>` : `<details class="who"><summary>${who.slice(0, max).map(esc).join(', ')} 외 ${who.length - max}명</summary>${who.slice(max).map(esc).join(', ')}</details>`;
 async function showVotes(r) { // 출마표의 득표 칸과 홈의 한 줄을 채운다
   let v, total; try { const list = valid(r, await Picks.list(r.id, done(r))); v = tallyVotes(list); total = list.length; } catch { v = null; }
-  document.querySelectorAll('[data-vote]').forEach(el => { const x = v?.find(x => x.g === +el.dataset.vote); el.innerHTML = !v ? '-' : x ? `<b>${x.n}표</b><br><small>${x.p}%</small><i class="vb"><i style="width:${x.p}%"></i></i>` : '<small>0표</small>'; });
+  document.querySelectorAll('[data-vote]').forEach(el => { const x = v?.find(x => x.g === +el.dataset.vote); el.innerHTML = !v ? '-' : x ? `<b>${x.n}표</b><br><small>${x.p}%</small><i class="vb"><i style="width:${x.p}%"></i></i>${voters(x.who, 2)}` : '<small>0표</small>'; });
   const sum = $('#votesum'); if (sum) sum.textContent = !v ? '방문자 득표를 불러오지 못했어요.' : total ? `방문자 ${total}명이 예상했어요.` : '아직 방문자 예상이 없어요. 예상 탭에서 첫 예상을 남겨 보세요.';
-  const top = $('#votetop'); if (top && v?.length) { const ties = v.filter(x => x.n === v[0].n); top.innerHTML = `방문자 ◎ 1위 <b>${ties.slice(0, 3).map(x => esc(name(byGate(r, x.g)))).join(', ')}</b> · ${v[0].n}표 (${v[0].p}%)`; }
+  const top = $('#votetop'); if (top && v?.length) { const ties = v.filter(x => x.n === v[0].n); top.innerHTML = `방문자 ◎ 1위 <b>${ties.slice(0, 3).map(x => esc(name(byGate(r, x.g)))).join(', ')}</b> · ${v[0].n}표 (${v[0].p}%)${ties.length === 1 ? voters(v[0].who, 3) : ''}`; }
 }
 async function crowd(r) {
   const box = $('#crowdbox'), open = state(r) === '발주 전'; let list, me = null;
@@ -212,7 +214,7 @@ async function crowd(r) {
   const w = done(r) ? winnerOf(r).gate : 0;
   box.innerHTML = `${open ? `<form id="pf" class="pf"><label>닉네임<input id="pf-name" maxlength="12" required autocomplete="nickname" data-nick value="${esc(Picks.name() || mine?.name || '')}"></label>${MARKS.map((k, i) => `<label>${k}<select id="pf-${i}" ${i ? '' : 'required'}><option value="">${i ? '선택 안 함' : '1착 예상'}</option>${r.lineup.map(h => `<option value="${h.gate}" ${start[i] === h.gate ? 'selected' : ''}>${h1(h)}</option>`).join('')}</select></label>`).join('')}<label class="wide">한마디<input id="pf-note" maxlength="100" placeholder="이유나 응원을 적어 주세요 (선택)" value="${esc(mine?.note || '')}"></label><button class="btn">${mine ? '예상 고치기' : '예상 등록'}</button></form><p class="note" id="pf-msg" role="status">마감 전까지 몇 번이든 고칠 수 있어요. 닉네임과 한마디는 누구나 볼 수 있어요.</p>` : '<p class="note" style="margin:0 0 8px">예상이 마감됐어요.</p>'}
 ${list.length ? `<h3 style="margin-top:14px">말별 ◎ 득표 <small>(${list.length}명)</small></h3>` : ''}
-${tallyVotes(list).map(({ g, n, p }) => `<div class="row"><span style="width:140px">${badge(+g)} <b>${esc(name(byGate(r, +g)))}</b></span><span style="flex:1;background:#dedcd3"><span style="display:block;height:18px;background:var(--blue);width:${p}%"></span></span><b>${n}표 (${p}%)</b></div>`).join('')}
+${tallyVotes(list).map(({ g, n, p, who }) => `<div class="row vr"><span style="width:140px">${badge(+g)} <b>${esc(name(byGate(r, +g)))}</b></span><span style="flex:1;background:#dedcd3"><span style="display:block;height:18px;background:var(--blue);width:${p}%"></span></span><b>${n}표 (${p}%)</b>${voters(who, 5)}</div>`).join('')}
 <ul class="says">${[...list].sort((a, b) => b.at - a.at).map(p => `<li><b>${esc(p.name)}</b>${p.uid === me ? ' <small>(나)</small>' : ''} ${w && p.picks[0] === w ? '<b class="hot">◎ 적중</b>' : ''}<small class="at">${when(p.at)}</small><div>${p.picks.map((g, i) => `<span>${MARKS[i]} ${h1(byGate(r, g))}</span>`).join('')}</div>${p.note ? `<p>${esc(p.note)}</p>` : ''}</li>`).join('') || '<li>아직 등록된 예상이 없어요.</li>'}</ul>`;
   $('#pf')?.addEventListener('submit', async e => {
     e.preventDefault();
