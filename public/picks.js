@@ -68,7 +68,33 @@ const Picks = (() => {
       if (!r.ok) throw new Error(r.status);
       return (await r.json()).filter(x => x.found).map(x => ({ day: x.found.name.split('/').pop(), n: +x.found.fields.n.integerValue })).sort((a, b) => b.day - a.day);
     },
+    // 방문 기록: 하루에 문서 하나. 30분 넘게 지나 다시 오면 횟수를 더하고, 닉네임이 바뀌면 고친다.
+    async log() {
+      if (navigator.webdriver) return;
+      const day = dayId(), nm = me.name || ''; let l = {}; try { l = JSON.parse(localStorage.getItem('samrorong-log')) || {}; } catch { return; }
+      const again = l.day === day, due = Date.now() - (l.t || 0) > 18e5; if (again && !due && l.name === nm) return;
+      const t = await token(), id = `projects/${projectId}/databases/(default)/documents/visitlog/${day}_${me.uid}`, now = f => ({ fieldPath: f, setToServerValue: 'REQUEST_TIME' });
+      const put = first => post(`${DB}:commit?key=${apiKey}`, { writes: [first
+        ? { update: { name: id, fields: { day: { stringValue: day }, name: { stringValue: nm }, n: { integerValue: 1 } } }, updateTransforms: [now('first'), now('last')], currentDocument: { exists: false } }
+        : { update: { name: id, fields: { name: { stringValue: nm } } }, updateMask: { fieldPaths: ['name'] }, updateTransforms: [now('last'), ...(due ? [{ fieldPath: 'n', increment: { integerValue: 1 } }] : [])] }] }, { authorization: 'Bearer ' + t });
+      if (again) await put(false); else try { await put(true); } catch (e) { if (e.message !== '409') throw e; await put(false); }
+      try { localStorage.setItem('samrorong-log', JSON.stringify({ day, t: due ? Date.now() : l.t, name: nm })); } catch {}
+    },
     today: () => dayId(), yesterday: () => dayId(1),
   };
-  return { talk, visits, on: !!(projectId && apiKey), uid: () => me.uid, name: () => me.name || '', setName: v => { me.name = v.trim().slice(0, 12); keep(); }, list, save };
+  // 관리자: 이메일 계정 하나만 방문 기록을 읽는다. 비밀번호는 저장하지 않고 로그인 유지용 토큰만 이 탭에 둔다.
+  let boss = {}; try { boss = JSON.parse(sessionStorage.getItem('samrorong-admin')) || {}; } catch {}
+  const admin = {
+    on: () => !!boss.token && Date.now() < boss.until,
+    async login(password) {
+      const t = await post(`${AUTH}/accounts:signInWithPassword?key=${apiKey}`, { email: 'admin@samrorong-keiba.firebaseapp.com', password, returnSecureToken: true });
+      boss = { token: t.idToken, until: Date.now() + (t.expiresIn - 60) * 1000 }; try { sessionStorage.setItem('samrorong-admin', JSON.stringify(boss)); } catch {}
+    },
+    logout() { boss = {}; try { sessionStorage.removeItem('samrorong-admin'); } catch {} },
+    async log(day) {
+      const rows = await post(`${DB}:runQuery?key=${apiKey}`, { structuredQuery: { from: [{ collectionId: 'visitlog' }], where: { fieldFilter: { field: { fieldPath: 'day' }, op: 'EQUAL', value: { stringValue: day } } }, limit: 500 } }, { authorization: 'Bearer ' + boss.token });
+      return rows.filter(x => x.document).map(({ document: { name, fields: f } }) => ({ tag: name.split('_').pop().slice(0, 4), name: f.name.stringValue, first: Date.parse(f.first.timestampValue), last: Date.parse(f.last.timestampValue), n: +f.n.integerValue })).sort((a, b) => b.last - a.last);
+    },
+  };
+  return { talk, visits, admin, on: !!(projectId && apiKey), uid: () => me.uid, name: () => me.name || '', setName: v => { me.name = v.trim().slice(0, 12); keep(); }, list, save };
 })();

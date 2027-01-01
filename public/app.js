@@ -381,8 +381,8 @@ function render(scroll) {
   $('#nav').innerHTML = [['top', '홈'], ['guide', '입문'], ['races', '레이스'], ['tips', '예상'], ['stats', '분석'], ['skills', '필살기'], ['horses', '말 도감'], ['board', '전광판']].map(([k, l]) => `<a href="#${k}" class="${page === k ? 'on' : ''}">${l}</a>`).join('');
   const base = r || nextRace() || latest() || races.at(-1);
   $('#strip').innerHTML = base ? races.filter(x => x.raceDate === base.raceDate).map(raceLink).join('') : '';
-  $('#main').innerHTML = r ? racePage(r, tab) : p === 'races' ? racesPage() : p === 'tips' ? tipsPage() : p === 'stats' ? statsPage() : p === 'skills' ? skillsPage() : p === 'board' ? boardPage() : p === 'guide' ? guidePage() : p === 'horses' ? horsesPage(query) : p === 'horse' && Object.hasOwn(HORSES, id) ? horsePage(id) : home();
-  if ($('#crowdbox')) crowd(r); if (picksOn && $('[data-vote]')) showVotes(r); if (picksOn && $('#votetop')) showVotes(base); if ($('#people')) people(); if ($('#talk')) talk(r); if ($('#weekking')) weekKing(); if ($('#visits')) visitTable(); if ($('#replay')) replay(r); else if (r && done(r)) lightDone(r); if ($('#verify')) verify(r);
+  $('#main').innerHTML = r ? racePage(r, tab) : p === 'races' ? racesPage() : p === 'tips' ? tipsPage() : p === 'stats' ? statsPage() : p === 'skills' ? skillsPage() : p === 'board' ? boardPage() : p === 'guide' ? guidePage() : p === 'admin' && picksOn ? adminPage() : p === 'horses' ? horsesPage(query) : p === 'horse' && Object.hasOwn(HORSES, id) ? horsePage(id) : home();
+  if ($('#crowdbox')) crowd(r); if (picksOn && $('[data-vote]')) showVotes(r); if (picksOn && $('#votetop')) showVotes(base); if ($('#people')) people(); if ($('#talk')) talk(r); if ($('#weekking')) weekKing(); if ($('#visits')) visitTable(); if ($('#admin')) adminView(); if ($('#replay')) replay(r); else if (r && done(r)) lightDone(r); if ($('#verify')) verify(r);
   const u = kst(updatedAt); $('#stamp').textContent = `데이터 기준: ${u.getUTCMonth() + 1}월 ${u.getUTCDate()}일 ${two(u.getUTCHours())}:${two(u.getUTCMinutes())} (한국 시간)`;
   count(); if (scroll) scrollTo(0, 0);
 }
@@ -391,7 +391,7 @@ function count() {
 }
 const stateKey = () => races.map(r => r.id + state(r)).join();
 let seen = '', raw = '';
-const busy = () => $('#stage') || $('#pf')?.contains(document.activeElement) || $('#tf') || document.activeElement?.id === 'my-name'; // 리플레이를 보거나 예상을 적는 중
+const busy = () => $('#stage') || $('#pf')?.contains(document.activeElement) || $('#tf') || $('#admin') || document.activeElement?.id === 'my-name'; // 리플레이를 보거나 예상을 적는 중
 const VERSION = new URL(document.currentScript.src).searchParams.get('v'); // 배포할 때 stamp.sh가 붙인다
 async function newer() { // 새 코드가 올라왔으면 한 번만 다시 연다
   if (!VERSION || busy()) return;
@@ -403,11 +403,35 @@ async function visit() { // 오늘 처음 왔으면 세고, 아래쪽에 오늘�
   if (!picksOn || document.hidden || counted === Picks.visits.today()) return;
   counted = Picks.visits.today();
   try {
-    await Picks.visits.add().catch(() => {});
+    await Picks.visits.add().catch(() => {}); logVisit();
     const v = await Picks.visits.list(2), n = d => v.find(x => x.day === d)?.n;
     const t = n(Picks.visits.today()), y = n(Picks.visits.yesterday());
     $('#visit').innerHTML = t || y ? `오늘 방문자 <b>${(t || 0).toLocaleString()}명</b>${y ? ` · 어제 ${y.toLocaleString()}명` : ''} <a href="#stats">날짜별 보기</a>` : '';
   } catch {}
+}
+// 기록한다는 안내(#lognote)가 화면에 있을 때만 방문을 기록한다
+const logVisit = () => { if (picksOn && $('#lognote')) Picks.visits.log().catch(() => {}); };
+document.addEventListener('change', e => { if (e.target.matches?.('[data-nick]')) logVisit(); });
+/* ---------- 관리자 ---------- */
+let logDay = 0;
+const adminPage = () => '<div class="wrap"><section><h2>관리자</h2><div id="admin" class="panel"></div></section></div>';
+async function adminView() {
+  const box = $('#admin');
+  if (!Picks.admin.on()) {
+    box.innerHTML = '<form id="af" class="pf"><input type="text" name="username" autocomplete="username" value="admin" hidden><label>관리자 비밀번호<input id="af-pw" type="password" autocomplete="current-password" required></label><button class="btn">로그인</button></form><p class="note" id="af-msg" role="status">방문 기록은 관리자만 볼 수 있어요.</p>';
+    $('#af').onsubmit = async e => {
+      e.preventDefault(); const m = $('#af-msg'), b = $('#af button'); b.disabled = true; m.textContent = '확인하고 있어요.';
+      try { await Picks.admin.login($('#af-pw').value); adminView(); } catch (x) { b.disabled = false; m.textContent = x.message === '400' ? '로그인하지 못했어요. 비밀번호와 관리자 계정을 확인해 주세요.' : '잠시 뒤 다시 해 주세요.'; }
+    };
+    return;
+  }
+  const at = logDay, days = Array.from({ length: 7 }, (_, i) => { const d = kst(Date.now() - i * 864e5); return [d.toISOString().slice(0, 10).replaceAll('-', ''), i ? `${d.getUTCMonth() + 1}/${d.getUTCDate()}` : '오늘']; });
+  const top = `<div class="tools" style="padding-top:0">${days.map(([, l], i) => `<button class="chip ${i === at ? 'on' : ''}" data-logday="${i}">${l}</button>`).join('')}<button class="chip" id="bye">로그아웃</button></div>`, hm = ms => { const d = kst(ms); return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`; };
+  let v; try { v = await Picks.admin.log(days[at][0]); } catch (e) { v = e.message === '403' ? '기록을 읽을 권한이 없어요. Firebase 규칙이 게시됐는지 확인해 주세요.' : '기록을 불러오지 못했어요.'; }
+  if (!box.isConnected || at !== logDay) return;
+  box.innerHTML = top + (typeof v === 'string' ? `<p>${v}</p>` : v.length ? `<p style="margin-bottom:8px"><b>${v.length}명</b> (닉네임 ${v.filter(x => x.name).length}명, 익명 ${v.filter(x => !x.name).length}명)</p><div class="scroll"><table class="tb" style="background:#fff"><tr><th class="name">닉네임</th><th>처음 온 시각</th><th>마지막 방문</th><th>방문 횟수</th></tr>${v.map(x => `<tr><td class="name">${x.name ? esc(x.name) : `익명 <small style="display:inline">${esc(x.tag)}</small>`}</td><td>${hm(x.first)}</td><td>${hm(x.last)}</td><td>${x.n}</td></tr>`).join('')}</table></div>` : '<p>이 날은 기록이 없어요.</p>') + '<p class="note">닉네임은 방문자가 직접 적은 이름이라 본인인지는 확인되지 않아요. 익명 뒤 글자는 서로 다른 브라우저를 구분하는 표시예요. 30분 넘게 지나 다시 오면 방문 횟수가 늘어요.</p>';
+  box.querySelectorAll('[data-logday]').forEach(b => b.onclick = () => { logDay = +b.dataset.logday; adminView(); });
+  $('#bye').onclick = () => { Picks.admin.logout(); adminView(); };
 }
 async function visitTable() {
   const box = $('#visits'); let v, soon; try { v = await Picks.visits.list(30); } catch (e) { v = null; soon = e.message === '403'; }

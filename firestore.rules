@@ -38,6 +38,25 @@ service cloud.firestore {
         allow read, update, delete: if false;
       }
     }
+    // 방문 기록(닉네임과 시각): 본인 것만 쓸 수 있고, 읽기는 관리자 계정만 된다.
+    // 주의: 관리자 계정을 Authentication에서 지우면 다른 사람이 같은 이메일로 가입할 수 있으니, 지울 때는 이 규칙도 함께 지운다.
+    match /visitlog/{id} {
+      function kstNow() { return request.time + duration.value(9, 'h'); }
+      function dayNow() { return string(kstNow().year() * 10000 + kstNow().month() * 100 + kstNow().day()); }
+      function mine() {
+        return request.auth != null && id == dayNow() + '_' + request.auth.uid
+          && request.resource.data.keys().hasOnly(['day', 'name', 'first', 'last', 'n'])
+          && request.resource.data.day == dayNow()
+          && request.resource.data.name is string && request.resource.data.name.size() <= 12
+          && request.resource.data.last == request.time;
+      }
+      allow create: if mine() && request.resource.data.first == request.time && request.resource.data.n == 1;
+      allow update: if mine() && request.resource.data.first == resource.data.first
+        && request.resource.data.n >= resource.data.n && request.resource.data.n <= resource.data.n + 1;
+      allow read: if request.auth != null && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.auth.token.email == 'admin@samrorong-keiba.firebaseapp.com';
+      allow delete: if false;
+    }
     match /chat/{race}/msgs/{id} {
       allow get: if true;
       allow list: if request.query.limit <= 50;
