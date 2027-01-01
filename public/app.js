@@ -233,12 +233,17 @@ const weekName = w => { const f = n => { const d = new Date(n * 864e5); return `
 let period = 'now';
 async function board(rs) {
   const who = {};
-  await Promise.all(rs.map(async r => { for (const p of valid(r, await Picks.list(r.id, true))) { const h = byGate(r, p.picks[0]), s = who[p.uid] ||= { n: 0, win: 0, back: 0, at: 0 }; s.n++; if (h.rank === 1) { s.win++; s.back += h.odds; } if (p.at > s.at) { s.at = p.at; s.name = p.name; } } }));
+  await Promise.all(rs.map(async r => { for (const p of valid(r, await Picks.list(r.id, true))) { const h = byGate(r, p.picks[0]), s = who[p.uid] ||= { n: 0, win: 0, back: 0, at: 0, log: [] }; s.n++; s.log.push({ r, h }); if (h.rank === 1) { s.win++; s.back += h.odds; } if (p.at > s.at) { s.at = p.at; s.name = p.name; } } }));
   const list = Object.values(who).sort((a, b) => b.win - a.win || b.back / b.n - a.back / a.n || b.n - a.n);
   list.forEach((s, i) => { const q = list[i - 1]; s.rank = q && q.win === s.win && q.back / q.n === s.back / s.n && q.n === s.n ? q.rank : i + 1; });
   return list;
 }
 const inWeek = back => { const w = weekOf(Date.now()) - back * 7; return races.filter(r => done(r) && weekOf(r.startAtMs) === w); };
+// 한 사람이 ◎를 찍은 경기 목록. 적중한 것, 최근 것 순서로 세 개를 보이고 나머지는 접는다
+function pickLog(log) {
+  const li = [...log].sort((a, b) => (b.h.rank === 1) - (a.h.rank === 1) || b.r.startAtMs - a.r.startAtMs).map(({ r, h }) => `<li><b class="${h.rank === 1 ? 'hot' : 'miss'}">${h.rank === 1 ? '적중' : '빗나감'}</b> <a href="#race-${r.id}-result">${day(r)} ${time(r)} ${r.no}R</a> ◎ ${h1(h)}${h.rank === 1 ? ` ${h.odds.toFixed(1)}배` : ` (1착 ${h1(winnerOf(r))})`}</li>`);
+  return `<ul class="plog">${li.slice(0, 3).join('')}</ul>${li.length > 3 ? `<details class="who"><summary>나머지 ${li.length - 3}경기 보기</summary><ul class="plog">${li.slice(3).join('')}</ul></details>` : ''}`;
+}
 async function people() {
   const box = $('#people'), rs = period === 'now' ? inWeek(0) : period === 'last' ? inWeek(1) : races.filter(done).slice(-30), w = weekOf(Date.now());
   const tabs = `<div class="tools" style="padding-top:0">${[['now', `이번 주 (${weekName(w)})`], ['last', `지난주 (${weekName(w - 7)})`], ['all', '최근 30경기']].map(([k, l]) => `<button class="chip ${k === period ? 'on' : ''}" data-period="${k}">${l}</button>`).join('')}</div>`;
@@ -246,7 +251,7 @@ async function people() {
   try { top = await board(rs); } catch { if (box.isConnected) box.innerHTML = tabs + '랭킹을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.'; return; }
   if (!box.isConnected || mine !== period) return;
   const king = top.filter(s => s.rank === 1 && s.win);
-  box.innerHTML = tabs + (king.length && period !== 'all' ? `<p class="king">${period === 'now' ? '현재 선두' : '지난주 예상왕'} <b>${king.slice(0, 3).map(s => esc(s.name)).join(', ')}</b></p>` : '') + (top.length ? `<table class="tb" style="background:#fff"><tr><th>순위</th><th class="name">닉네임</th><th>◎ 적중</th><th>단승 회수율</th></tr>${top.slice(0, 20).map(s => `<tr class="${s.rank === 1 && s.win ? 'top' : ''}"><td>${s.rank}</td><td class="name">${esc(s.name)}</td><td>${s.win} / ${s.n}</td><td>${pct(s.back, s.n)}</td></tr>`).join('')}</table>` : '<p>끝난 경기에 등록된 예상이 아직 없어요.</p>') + `<p class="note">끝난 ${rs.length}경기 기준이에요. ◎ 적중이 많은 순서이고, 같으면 회수율이 높은 쪽이 앞이에요. 매주 월요일에 새로 시작해요.</p>`;
+  box.innerHTML = tabs + (king.length && period !== 'all' ? `<p class="king">${period === 'now' ? '현재 선두' : '지난주 예상왕'} <b>${king.slice(0, 3).map(s => esc(s.name)).join(', ')}</b></p>` : '') + (top.length ? `<table class="tb" style="background:#fff"><tr><th>순위</th><th class="name">닉네임</th><th>◎ 적중</th><th>단승 회수율</th></tr>${top.slice(0, 20).map(s => `<tr class="${s.rank === 1 && s.win ? 'top' : ''}"><td>${s.rank}</td><td class="name">${esc(s.name)}</td><td>${s.win} / ${s.n}</td><td>${pct(s.back, s.n)}</td></tr><tr class="sub"><td></td><td colspan="3">${pickLog(s.log)}</td></tr>`).join('')}</table>` : '<p>끝난 경기에 등록된 예상이 아직 없어요.</p>') + `<p class="note">끝난 ${rs.length}경기 기준이에요. ◎ 적중이 많은 순서이고, 같으면 회수율이 높은 쪽이 앞이에요. 매주 월요일에 새로 시작해요.</p>`;
 }
 async function weekKing() {
   const el = $('#weekking'); let t = '아직 적중한 방문자가 없어요.';
