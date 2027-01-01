@@ -175,7 +175,7 @@ async function replay(r) {
     $('#poles').innerHTML = p;
     const fin = h => h.sec != null && !h.dq && t >= h.sec, list = [...hs].sort((a, b) => gone(a) - gone(b) || fin(b) - fin(a) || (fin(a) ? a.sec - b.sec : X[b.gate - 1] - X[a.gate - 1]));
     const html = list.map((h, n) => `<li><b>${gone(h) ? '-' : n + 1}</b>${badge(h.gate)}<span>${esc(name(h))}</span><em>${gone(h) ? '이탈' : fin(h) ? h.sec.toFixed(2) : ''}</em></li>`).join(''); if (html !== ord) $('#order').innerHTML = ord = html;
-    const c = d.events.filter(e => e.t / 10 <= t).length; if (c !== shown) { shown = c; $('#log').innerHTML = d.events.slice(0, c).reverse().map(e => `<li><b>${(e.t / 10).toFixed(1)}초</b>${esc(text(e))}</li>`).join('') || '<li>재생을 누르면 중계가 시작돼요.</li>'; }
+    const c = d.events.filter(e => e.t / 10 <= t).length; if (c !== shown) { shown = c; $('#log').innerHTML = d.events.slice(0, c).reverse().map(e => `<li><b>${sec(e) || '속보'}</b>${esc(text(e))}</li>`).join('') || '<li>재생을 누르면 중계가 시작돼요.</li>'; }
     $('#clock').textContent = `${t.toFixed(1)} / ${end.toFixed(1)}초`; $('#seek').value = t;
   };
   // 첫 프레임의 시각은 누른 시각보다 이를 수 있어 음수를 막고, 탭을 떠났다 와도 건너뛰지 않게 한다
@@ -327,12 +327,13 @@ const chance = ch => Math.round((1 - (1 - PROB[ch]) ** 2) * 100);
 const NEWS = [['폭락 곰', '앞선 셋이 느려져요', 'bear', '앞선 셋 느려짐'], ['급등 황소', '뒤처진 넷이 빨라져요', 'bull', '뒤처진 넷 빨라짐'], ['서킷브레이커', '모두 멈춰요', 'halt', '모두 멈춤'], ['배당 소나기', '셋이 체력을 되찾고 빨라져요', 'coins', '셋 체력 회복'], ['필살기 대방출', '다섯이 한꺼번에 필살기를 써요. 자기 필살기는 따로 남아요', 'storm', '다섯이 필살기'], ['결승선 바꾸기', '출발점이 새 결승선이 되고 모두 돌아서 달려요. 뒤에 있던 말이 앞이 돼요', 'flip', '뒤가 앞이 됨']];
 /* ---------- 전광판: 경기 화면 위 가운데에 여섯 효과를 붙이고, 나온 것에 불을 켠다 ---------- */
 const isNews = e => NEWS.some(n => n[2] === e.k);
+const sec = e => isNews(e) && !(picksOn && Picks.admin.on()) ? '' : (e.t / 10).toFixed(1) + '초'; // 전광판 효과가 나온 시각은 관리자에게만 보인다
 const boardHint = { '발주 전': '출발 전에는 공개되지 않아요. 여섯 가지 가운데 하나가 같은 확률로 나와요.', '마감': '출발 전에는 공개되지 않아요. 여섯 가지 가운데 하나가 같은 확률로 나와요.', '결과 대기': '경기가 끝나면 무엇이 나왔는지 켜져요.', '취소': '취소된 경기예요.' };
 const newsBoard = (r, tab) => `<div class="news ${tab === 'replay' ? 'stick' : ''}" id="news"><b class="nt">전광판 효과</b><ul>${NEWS.map(n => `<li data-news="${n[2]}"><b>${n[0]}</b><small>${n[3]}</small></li>`).join('')}</ul><p id="news-msg" role="status">${tab === 'replay' ? '선두가 980m를 지나면 하나가 켜져요.' : boardHint[state(r)] || '불러오고 있어요.'}</p></div>`;
 function light(r, e) { // e가 없으면 모두 끈다
   document.querySelectorAll('[data-news]').forEach(x => x.classList.toggle('on', x.dataset.news === e?.k));
   const who = ['halt', 'flip'].includes(e?.k) ? [] : (e?.hit || []).map(id => r.lineup.find(h => h.id === id)).filter(Boolean);
-  const m = $('#news-msg'); if (m) m.textContent = e ? `${(e.t / 10).toFixed(1)}초에 ${NEWS.find(n => n[2] === e.k)[0]}!${who.length ? ' 대상: ' + who.map(h1).join(', ') : ''}` : '선두가 980m를 지나면 하나가 켜져요.';
+  const m = $('#news-msg'); if (m) m.textContent = e ? `${sec(e) && sec(e) + '에 '}${NEWS.find(n => n[2] === e.k)[0]}!${who.length ? ' 대상: ' + who.map(h1).join(', ') : ''}` : '선두가 980m를 지나면 하나가 켜져요.';
 }
 async function lightDone(r) {
   let e; try { const res = await fetch(`data/replay/${r.id}.json`); if (res.ok) e = (await res.json()).events.find(isNews); } catch {}
