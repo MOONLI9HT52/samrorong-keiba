@@ -368,7 +368,7 @@ function statsPage() {
   return `<div class="wrap"><section><h2>조건별 말 성적</h2>${chips('weather', Object.entries(WX))}${chips('ground', Object.entries(GD))}${chips('cond', COND)}
 <p class="note" style="margin-bottom:10px">조건에 맞는 경기 ${nr}개의 기록이에요. ${nr < 20 ? '아직 경기가 적어서 우연일 수 있으니 참고만 하세요.' : ''}</p>
 ${by.length ? `<div class="scroll"><table class="tb">${statHead('말')}${by.map(([k, s]) => statRow(`<a href="#horse-${k}">${horse(k, 0)}<b>${HORSES[k][0]}</b></a>`, s)).join('')}</table></div>` : '<p>이 조건으로 끝난 경기가 아직 없어요. 다른 조건을 골라 보세요.</p>'}</section>
-<section id="popsec"><h2>인기 순위별 승률</h2>${popTable(list)}<p class="note">경기 ${nr}개에서 실제로 나온 결과예요.${nr < 20 ? ' 경기가 아직 적어서 한두 경기로도 크게 바뀌어요.' : ''} 인기는 사암증권이 공개한 예상 승률이 높은 순서예요. 위에서 고른 조건이 여기에도 적용돼요.</p></section>
+<section id="popsec"><h2>인기 순위별 승률</h2>${popTable(list)}<p class="note">경기 ${nr}개에서 실제로 나온 결과예요.${nr < 20 ? ' 경기가 아직 적어서 한두 경기로도 크게 바뀌어요.' : ''} 동착이면 두 마리 모두 1착으로 세요. 인기는 사암증권이 공개한 예상 승률이 높은 순서예요. 위에서 고른 조건이 여기에도 적용돼요.</p></section>
 <section><h2>각질별 성적</h2><div class="scroll"><table class="tb">${statHead('각질')}${['도주', '선행', '선입', '추입'].map(s => statRow(`<b>${s}</b>`, sums(list.filter(x => style(x.h) === s)))).join('')}</table></div></section>${picksOn ? '<section id="visitsec"><h2>하루 방문자 수</h2><div id="visits" class="panel">방문자 수를 불러오고 있어요.</div></section>' : ''}</div>`;
 }
 function horseStats(k) {
