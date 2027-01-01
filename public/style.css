@@ -100,3 +100,5 @@ footer{background:#e9e8e3;margin-top:44px;padding-block:22px;font-size:14px}foot
 .tb tr.sub .who{max-width:none;margin:0}.tb tr.sub .plog{color:var(--ink,#1f2126)}
 #visit:empty{display:none}#visit a{color:var(--blue);text-decoration:underline}
 #lognote{font-size:12px}#lognote a{color:inherit;text-decoration:underline}
+
+#mf textarea{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:16px;line-height:1.6;border:1px solid #bdbbb2;border-radius:4px;background:#fff;padding:10px;margin-bottom:10px;resize:vertical}

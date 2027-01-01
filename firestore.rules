@@ -1,6 +1,17 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
+    // 관리자: 비밀번호로 로그인한 관리자 이메일 계정 하나뿐이다.
+    function boss() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.auth.token.email == 'admin@samrorong-keiba.firebaseapp.com';
+    }
+    // 관리자 메모: 읽기와 쓰기 모두 관리자만 된다. 내용은 공개 저장소에 적지 않는다.
+    match /private/notes {
+      allow read: if boss();
+      allow create, update: if boss() && request.resource.data.keys().hasOnly(['text'])
+        && request.resource.data.text is string && request.resource.data.text.size() <= 5000;
+    }
     match /picks/{id} {
       allow get: if true;
       allow list: if request.query.limit <= 300;
@@ -53,8 +64,7 @@ service cloud.firestore {
       allow create: if mine() && request.resource.data.first == request.time && request.resource.data.n == 1;
       allow update: if mine() && request.resource.data.first == resource.data.first
         && request.resource.data.n >= resource.data.n && request.resource.data.n <= resource.data.n + 1;
-      allow read: if request.auth != null && request.auth.token.firebase.sign_in_provider == 'password'
-        && request.auth.token.email == 'admin@samrorong-keiba.firebaseapp.com';
+      allow read: if boss();
       allow delete: if false;
     }
     match /chat/{race}/msgs/{id} {

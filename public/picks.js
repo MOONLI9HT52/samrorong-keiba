@@ -91,6 +91,14 @@ const Picks = (() => {
       boss = { token: t.idToken, until: Date.now() + (t.expiresIn - 60) * 1000 }; try { sessionStorage.setItem('samrorong-admin', JSON.stringify(boss)); } catch {}
     },
     logout() { boss = {}; try { sessionStorage.removeItem('samrorong-admin'); } catch {} },
+    async notes() { // 관리자 메모. 아직 없으면 빈 글
+      const x = await fetch(`${DB}/private/notes?key=${apiKey}`, { headers: { authorization: 'Bearer ' + boss.token }, cache: 'no-store' });
+      if (x.status === 404) return ''; if (!x.ok) throw new Error(x.status); return (await x.json()).fields.text.stringValue;
+    },
+    async setNotes(text) {
+      const x = await fetch(`${DB}/private/notes?key=${apiKey}`, { method: 'PATCH', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + boss.token }, body: JSON.stringify({ fields: { text: { stringValue: text } } }) });
+      if (!x.ok) throw new Error(x.status);
+    },
     async log(day) {
       const rows = await post(`${DB}:runQuery?key=${apiKey}`, { structuredQuery: { from: [{ collectionId: 'visitlog' }], where: { fieldFilter: { field: { fieldPath: 'day' }, op: 'EQUAL', value: { stringValue: day } } }, limit: 500 } }, { authorization: 'Bearer ' + boss.token });
       return rows.filter(x => x.document).map(({ document: { name, fields: f } }) => ({ tag: name.split('_').pop().slice(0, 4), name: f.name.stringValue, first: Date.parse(f.first.timestampValue), last: Date.parse(f.last.timestampValue), n: +f.n.integerValue })).sort((a, b) => b.last - a.last);

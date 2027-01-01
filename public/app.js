@@ -414,9 +414,25 @@ const logVisit = () => { if (picksOn && $('#lognote')) Picks.visits.log().catch(
 document.addEventListener('change', e => { if (e.target.matches?.('[data-nick]')) logVisit(); });
 /* ---------- 관리자 ---------- */
 let logDay = 0;
-const adminPage = () => '<div class="wrap"><section><h2>관리자</h2><div id="admin" class="panel"></div></section></div>';
+const adminPage = () => '<div class="wrap"><section><h2>관리자</h2><div id="admin" class="panel"></div></section><section id="memo" hidden></section></div>';
+// 관리자 메모: 내용은 Firestore의 관리자 전용 문서에만 있고 이 파일에는 적지 않는다.
+async function memoView() {
+  const box = $('#memo'); if (!Picks.admin.on()) { box.hidden = true; box.innerHTML = ''; return; }
+  if (box.innerHTML) return;
+  box.hidden = false; box.innerHTML = '<h2>관리자 메모</h2><div class="panel"><p>불러오는 중이에요.</p></div>';
+  let text; try { text = await Picks.admin.notes(); } catch (e) { if (box.isConnected && box.innerHTML) box.innerHTML = `<h2>관리자 메모</h2><div class="panel"><p>${e.message === '403' ? '메모를 읽을 권한이 없어요. 새 Firebase 규칙이 게시됐는지 확인해 주세요.' : '메모를 불러오지 못했어요.'}</p></div>`; return; }
+  if (!box.isConnected || !Picks.admin.on()) return;
+  box.innerHTML = '<h2>관리자 메모</h2><div class="panel"><form id="mf"><textarea id="mf-t" aria-label="관리자 메모" maxlength="5000" placeholder="사이트에 보이지 않게 두고 싶은 값을 적어 두세요."></textarea><button class="btn">저장</button></form><p class="note" id="mf-msg" role="status">로그인한 관리자에게만 보여요.</p></div>';
+  const t = $('#mf-t'), fit = () => { t.style.height = 'auto'; t.style.height = Math.max(160, t.scrollHeight + 4) + 'px'; }; t.value = text; fit(); t.oninput = fit;
+  $('#mf').onsubmit = async ev => {
+    ev.preventDefault(); const b = $('#mf button'), m = $('#mf-msg'); b.disabled = true;
+    try { await Picks.admin.setNotes(t.value); m.textContent = '저장했어요. 로그인한 관리자에게만 보여요.'; }
+    catch (x) { m.textContent = ['401', '403'].includes(x.message) ? '저장하지 못했어요. 글을 복사해 둔 뒤 다시 로그인해 주세요.' : '저장하지 못했어요. 잠시 뒤 다시 해 주세요.'; }
+    b.disabled = false;
+  };
+}
 async function adminView() {
-  const box = $('#admin');
+  const box = $('#admin'); memoView();
   if (!Picks.admin.on()) {
     box.innerHTML = '<form id="af" class="pf"><input type="text" name="username" autocomplete="username" value="admin" hidden><label>관리자 비밀번호<input id="af-pw" type="password" autocomplete="current-password" required></label><button class="btn">로그인</button></form><p class="note" id="af-msg" role="status">방문 기록은 관리자만 볼 수 있어요.</p>';
     $('#af').onsubmit = async e => {
