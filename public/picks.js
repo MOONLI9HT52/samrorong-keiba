@@ -7,7 +7,8 @@ const Picks = (() => {
   let me = {}; try { me = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(me)); } catch {} };
   const post = async (url, body, head = {}) => { const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...head }, body: JSON.stringify(body) }); if (!r.ok) throw new Error(r.status); return r.json(); };
-  async function token() {
+  let asking = null; const token = () => asking ||= freshToken().finally(() => asking = null); // 동시에 불러도 계정은 하나만 만든다
+  async function freshToken() {
     if (me.idToken && Date.now() < me.until) return me.idToken;
     if (me.refresh) try {
       const t = await post(`${TOKEN}/token?key=${apiKey}`, { grant_type: 'refresh_token', refresh_token: me.refresh });
@@ -51,5 +52,23 @@ const Picks = (() => {
       if (!r.ok) throw new Error(r.status);
     },
   };
-  return { talk, on: !!(projectId && apiKey), uid: () => me.uid, name: () => me.name || '', setName: v => { me.name = v.trim().slice(0, 12); keep(); }, list, save };
+  // 하루 방문자 수: 이 브라우저가 오늘 처음 왔을 때만 1을 더한다. 오늘은 한국 날짜.
+  const SEEN = 'samrorong-visited', dayId = (back = 0) => new Date(Date.now() + 9 * 36e5 - back * 864e5).toISOString().slice(0, 10).replaceAll('-', '');
+  const visits = {
+    async add() {
+      const day = dayId(); let seen; try { seen = localStorage.getItem(SEEN); } catch { return; }
+      if (seen === day || navigator.webdriver) return; // 자동 프로그램은 세지 않는다
+      const t = await token(), root = `projects/${projectId}/databases/(default)/documents/days/${day}`;
+      const writes = [{ update: { name: `${root}/who/${me.uid}`, fields: {} }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }, { transform: { document: root, fieldTransforms: [{ fieldPath: 'n', increment: { integerValue: 1 } }] } }];
+      try { await post(`${DB}:commit?key=${apiKey}`, { writes }, { authorization: 'Bearer ' + t }); } catch (e) { if (e.message !== '409') throw e; } // 409는 이미 센 경우
+      try { localStorage.setItem(SEEN, day); } catch {}
+    },
+    async list(n) { // 최근 n일. 기록이 없는 날은 빠진다
+      const r = await fetch(`${DB}:batchGet?key=${apiKey}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ documents: Array.from({ length: n }, (_, i) => `projects/${projectId}/databases/(default)/documents/days/${dayId(i)}`) }) });
+      if (!r.ok) throw new Error(r.status);
+      return (await r.json()).filter(x => x.found).map(x => ({ day: x.found.name.split('/').pop(), n: +x.found.fields.n.integerValue })).sort((a, b) => b.day - a.day);
+    },
+    today: () => dayId(), yesterday: () => dayId(1),
+  };
+  return { talk, visits, on: !!(projectId && apiKey), uid: () => me.uid, name: () => me.name || '', setName: v => { me.name = v.trim().slice(0, 12); keep(); }, list, save };
 })();

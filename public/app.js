@@ -363,7 +363,7 @@ function statsPage() {
   return `<div class="wrap"><section><h2>조건별 말 성적</h2>${chips('weather', Object.entries(WX))}${chips('ground', Object.entries(GD))}${chips('cond', COND)}
 <p class="note" style="margin-bottom:10px">조건에 맞는 경기 ${nr}개의 기록이에요. ${nr < 20 ? '아직 경기가 적어서 우연일 수 있으니 참고만 하세요.' : ''}</p>
 ${by.length ? `<div class="scroll"><table class="tb">${statHead('말')}${by.map(([k, s]) => statRow(`<a href="#horse-${k}">${horse(k, 0)}<b>${HORSES[k][0]}</b></a>`, s)).join('')}</table></div>` : '<p>이 조건으로 끝난 경기가 아직 없어요. 다른 조건을 골라 보세요.</p>'}</section>
-<section><h2>각질별 성적</h2><div class="scroll"><table class="tb">${statHead('각질')}${['도주', '선행', '선입', '추입'].map(s => statRow(`<b>${s}</b>`, sums(list.filter(x => style(x.h) === s)))).join('')}</table></div></section></div>`;
+<section><h2>각질별 성적</h2><div class="scroll"><table class="tb">${statHead('각질')}${['도주', '선행', '선입', '추입'].map(s => statRow(`<b>${s}</b>`, sums(list.filter(x => style(x.h) === s)))).join('')}</table></div></section>${picksOn ? '<section id="visitsec"><h2>하루 방문자 수</h2><div id="visits" class="panel">방문자 수를 불러오고 있어요.</div></section>' : ''}</div>`;
 }
 function horseStats(k) {
   const a = entries().filter(x => x.h.key === k); if (!a.length) return '';
@@ -382,7 +382,7 @@ function render(scroll) {
   const base = r || nextRace() || latest() || races.at(-1);
   $('#strip').innerHTML = base ? races.filter(x => x.raceDate === base.raceDate).map(raceLink).join('') : '';
   $('#main').innerHTML = r ? racePage(r, tab) : p === 'races' ? racesPage() : p === 'tips' ? tipsPage() : p === 'stats' ? statsPage() : p === 'skills' ? skillsPage() : p === 'board' ? boardPage() : p === 'guide' ? guidePage() : p === 'horses' ? horsesPage(query) : p === 'horse' && Object.hasOwn(HORSES, id) ? horsePage(id) : home();
-  if ($('#crowdbox')) crowd(r); if (picksOn && $('[data-vote]')) showVotes(r); if (picksOn && $('#votetop')) showVotes(base); if ($('#people')) people(); if ($('#talk')) talk(r); if ($('#weekking')) weekKing(); if ($('#replay')) replay(r); else if (r && done(r)) lightDone(r); if ($('#verify')) verify(r);
+  if ($('#crowdbox')) crowd(r); if (picksOn && $('[data-vote]')) showVotes(r); if (picksOn && $('#votetop')) showVotes(base); if ($('#people')) people(); if ($('#talk')) talk(r); if ($('#weekking')) weekKing(); if ($('#visits')) visitTable(); if ($('#replay')) replay(r); else if (r && done(r)) lightDone(r); if ($('#verify')) verify(r);
   const u = kst(updatedAt); $('#stamp').textContent = `데이터 기준: ${u.getUTCMonth() + 1}월 ${u.getUTCDate()}일 ${two(u.getUTCHours())}:${two(u.getUTCMinutes())} (한국 시간)`;
   count(); if (scroll) scrollTo(0, 0);
 }
@@ -397,7 +397,27 @@ async function newer() { // 새 코드가 올라왔으면 한 번만 다시 연�
   if (!VERSION || busy()) return;
   try { const res = await fetch('version.txt', { cache: 'no-store' }), v = res.ok ? (await res.text()).trim() : VERSION; if (v === VERSION || busy() || sessionStorage.getItem('samrorong-version') === v) return; sessionStorage.setItem('samrorong-version', v); location.reload(); } catch {}
 }
+/* ---------- 방문자 수 ---------- */
+let counted = '';
+async function visit() { // 오늘 처음 왔으면 세고, 아래쪽에 오늘과 어제 숫자를 적는다
+  if (!picksOn || document.hidden || counted === Picks.visits.today()) return;
+  counted = Picks.visits.today();
+  try {
+    await Picks.visits.add().catch(() => {});
+    const v = await Picks.visits.list(2), n = d => v.find(x => x.day === d)?.n;
+    const t = n(Picks.visits.today()), y = n(Picks.visits.yesterday());
+    $('#visit').innerHTML = t || y ? `오늘 방문자 <b>${(t || 0).toLocaleString()}명</b>${y ? ` · 어제 ${y.toLocaleString()}명` : ''} <a href="#stats">날짜별 보기</a>` : '';
+  } catch {}
+}
+async function visitTable() {
+  const box = $('#visits'); let v, soon; try { v = await Picks.visits.list(30); } catch (e) { v = null; soon = e.message === '403'; }
+  if (!box.isConnected) return;
+  if (!v?.length) return box.textContent = v ? '아직 기록된 방문자가 없어요.' : soon ? '방문자 수는 준비 중이에요.' : '방문자 수를 불러오지 못했어요.';
+  const max = Math.max(...v.map(x => x.n)), f = d => { const t = new Date(Date.UTC(+d.slice(0, 4), d.slice(4, 6) - 1, +d.slice(6))); return `${t.getUTCMonth() + 1}/${t.getUTCDate()}(${'일월화수목금토'[t.getUTCDay()]})`; };
+  box.innerHTML = v.map(x => `<div class="row"><span style="width:76px">${f(x.day)}</span><span style="flex:1;background:#dedcd3"><span style="display:block;height:18px;background:var(--blue);width:${x.n / max * 100}%"></span></span><b>${x.n.toLocaleString()}명</b></div>`).join('') + '<p class="note">최근 30일이에요. 같은 브라우저는 하루에 한 번만 세고, 하루는 한국 시간 0시에 바뀌어요. 휴대폰과 PC로 들어오면 두 명으로 세요.</p>';
+}
 async function load() {
+  visit();
   newer();
   try {
     const res = await fetch('data/races.json', { cache: 'no-cache' }); if (!res.ok) throw 0;

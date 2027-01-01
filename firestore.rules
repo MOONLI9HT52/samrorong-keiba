@@ -17,6 +17,27 @@ service cloud.firestore {
         && request.resource.data.at == request.time;
       allow delete: if false;
     }
+    // 하루 방문자 수: days/<한국 날짜>.n. 한 브라우저(익명 계정)는 하루에 한 번만 1을 더할 수 있다.
+    // who에는 누가 셌는지 표시만 남기고, 아무도 읽을 수 없다.
+    match /days/{day} {
+      function kst() { return request.time + duration.value(9, 'h'); }
+      function today() { return string(kst().year() * 10000 + kst().month() * 100 + kst().day()); }
+      function mark() { return /databases/$(db)/documents/days/$(day)/who/$(request.auth.uid); }
+      allow get: if true;
+      allow list: if request.query.limit <= 60;
+      allow create: if request.auth != null && day == today()
+        && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == 1
+        && !exists(mark()) && existsAfter(mark());
+      allow update: if request.auth != null && day == today()
+        && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == resource.data.n + 1
+        && !exists(mark()) && existsAfter(mark());
+      allow delete: if false;
+      match /who/{uid} {
+        allow create: if request.auth != null && uid == request.auth.uid && day == today()
+          && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
+        allow read, update, delete: if false;
+      }
+    }
     match /chat/{race}/msgs/{id} {
       allow get: if true;
       allow list: if request.query.limit <= 50;
