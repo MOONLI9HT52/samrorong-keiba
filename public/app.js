@@ -13,7 +13,7 @@ let marks = {}; try { marks = JSON.parse(localStorage.getItem('samrorong-marks')
 const kst = ms => new Date(ms + 9 * 36e5), two = n => String(n).padStart(2, '0');
 const time = r => { const d = kst(r.startAtMs); return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`; };
 const day = r => { const d = kst(r.startAtMs); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${'일월화수목금토'[d.getUTCDay()]})`; };
-const regular = r => [0, 1, 3, 5].includes(kst(r.startAtMs).getUTCDay()) && ['14:00', '18:00'].includes(time(r));
+const regular = r => r.regular === true; // server.mjs가 사암증권 기준으로 표시한다
 const title = r => regular(r) ? '정규 경기' : '시범 경기';
 const course = r => `${WX[r.course?.weather] || '날씨 미정'} · 주로 ${GD[r.course?.ground] || '미정'}`;
 const name = h => (HORSES[h.key] || [h.key])[0], style = h => (HORSES[h.key] || [])[1] || '';
@@ -88,7 +88,7 @@ ${others.length ? `<div class="mini">${others.map(x => `<a href="#race-${x.id}">
 <section><h2>지난 레이스 적중 정보</h2><div class="panel">${races.filter(done).slice(-3).reverse().map(hitCard).join('') || '아직 끝난 경기가 없어요.'}</div></section>
 <section><h2>예상가 랭킹</h2><div class="rank">${board('단승 회수율', s => pct(s.back, s.n), s => s.back / (s.n || 1))}${board('◎ 1착 적중', s => `${s.win} / ${s.n}`, s => s.win)}${board('◎ 3착 이내', s => `${s.top} / ${s.n}`, s => s.top)}</div><p class="note">끝난 ${races.filter(done).length}경기에 같은 계산식을 거꾸로 적용한 성적이에요. 경기 수가 적을 때는 참고만 하세요.</p></section>
 </div><aside><section><h2>주목할 말</h2><div class="box">${fav.slice(0, 5).map(h => `<a class="row" style="padding-inline:12px" href="#horse-${esc(h.key)}">${horse(h.key, h.gate).replace('class="', 'style="width:62px" class="')}<span style="flex:1"><b>${esc(name(h))}</b><br><small>${esc(style(h))} · 컨디션 ${h.cond}</small></span><b class="hot">${h.win.toFixed(1)}%</b></a>`).join('')}</div></section>
-<section><h2>정규 경기 일정</h2><div class="box"><div>월·수·금·일요일<br><b class="big" style="font-size:24px">14:00, 18:00</b><p class="note">12마리가 달리고 명단은 전날 나와요. 마감은 발주 2분 전이에요.</p></div></div></section></aside></div>`;
+<section><h2>경기 일정</h2><div class="box"><div>${races.some(regular) ? '' : '<p class="note" style="margin:0 0 6px">지금은 시범 경기 기간이에요.</p>'}월·수·금·일요일<br><b class="big" style="font-size:24px">14:00, 18:00</b><p class="note">12마리가 달리고 명단은 전날 나와요. 마감은 발주 2분 전이에요.</p></div></div></section></aside></div>`;
 }
 function hitCard(r) {
   const w = winnerOf(r), hits = TIPS.filter(t => picks(t, r)[0] === w), t = hits[0] || TIPS.find(t => picks(t, r).includes(w)) || TIPS[0], p = picks(t, r);
@@ -324,7 +324,7 @@ function guidePage() {
 
 /* ---------- 필살기 정리 ---------- */
 const chance = ch => Math.round((1 - (1 - PROB[ch]) ** 2) * 100);
-const NEWS = [['폭락 곰', '앞선 셋이 1.5초 느려져요', 'bear', '앞선 셋 느려짐'], ['급등 황소', '뒤처진 넷이 1.5초 빨라져요', 'bull', '뒤처진 넷 빨라짐'], ['서킷브레이커', '모두 1.5초 멈춰요', 'halt', '모두 멈춤'], ['배당 소나기', '셋이 체력을 되찾고 1.5초 빨라져요', 'coins', '셋 체력 회복'], ['필살기 대방출', '다섯이 한꺼번에 필살기를 써요. 자기 필살기는 따로 남아요', 'storm', '다섯이 필살기'], ['결승선 바꾸기', '출발점이 새 결승선이 되고 모두 돌아서 달려요. 뒤에 있던 말이 앞이 돼요', 'flip', '뒤가 앞이 됨']];
+const NEWS = [['폭락 곰', '앞선 셋이 느려져요', 'bear', '앞선 셋 느려짐'], ['급등 황소', '뒤처진 넷이 빨라져요', 'bull', '뒤처진 넷 빨라짐'], ['서킷브레이커', '모두 멈춰요', 'halt', '모두 멈춤'], ['배당 소나기', '셋이 체력을 되찾고 빨라져요', 'coins', '셋 체력 회복'], ['필살기 대방출', '다섯이 한꺼번에 필살기를 써요. 자기 필살기는 따로 남아요', 'storm', '다섯이 필살기'], ['결승선 바꾸기', '출발점이 새 결승선이 되고 모두 돌아서 달려요. 뒤에 있던 말이 앞이 돼요', 'flip', '뒤가 앞이 됨']];
 /* ---------- 전광판: 경기 화면 위 가운데에 여섯 효과를 붙이고, 나온 것에 불을 켠다 ---------- */
 const isNews = e => NEWS.some(n => n[2] === e.k);
 const boardHint = { '발주 전': '출발 전에는 공개되지 않아요. 여섯 가지 가운데 하나가 같은 확률로 나와요.', '마감': '출발 전에는 공개되지 않아요. 여섯 가지 가운데 하나가 같은 확률로 나와요.', '결과 대기': '경기가 끝나면 무엇이 나왔는지 켜져요.', '취소': '취소된 경기예요.' };
@@ -347,10 +347,10 @@ function skillsPage() {
 <section><h2>전광판 속보</h2><div class="panel">${NEWS.map(([a, b]) => `<div class="row"><b>${a}</b><span style="text-align:right">${b}</span></div>`).join('')}<p class="note">선두가 980m를 지나면 여섯 가지 가운데 하나가 떠요.</p></div><p class="note">사암증권의 삼로롱 소개, 도움말과 공개된 경기 코드에서 확인한 내용이에요. 2026년 12월 31일 기준이라 사암증권이 규칙을 바꾸면 달라질 수 있어요.</p></section></div>`;
 }
 const NEWS_MORE = {
-  bear: ['그때 1, 2, 3위로 달리던 말이 1.5초 동안 느려져요.', '바로 뒤에서 쫓던 말', '앞에서 달리던 도주마'],
-  bull: ['그때 맨 뒤에 있던 네 마리가 1.5초 동안 빨라져요. 선두에서 멀수록 더 크게 빨라져요.', '뒤처져 있던 말', '앞에서 달리던 말'],
-  halt: ['달리던 말이 모두 1.5초 동안 멈추고, 체력을 조금 되찾아요.', '', ''],
-  coins: ['무작위로 뽑힌 세 마리가 체력을 되찾고 1.5초 동안 빨라져요.', '뽑힌 세 마리', ''],
+  bear: ['그때 1, 2, 3위로 달리던 말이 느려져요.', '바로 뒤에서 쫓던 말', '앞에서 달리던 도주마'],
+  bull: ['그때 맨 뒤에 있던 네 마리가 빨라져요. 선두에서 멀수록 더 크게 빨라져요.', '뒤처져 있던 말', '앞에서 달리던 말'],
+  halt: ['달리던 말이 모두 멈추고, 체력을 조금 되찾아요.', '', ''],
+  coins: ['무작위로 뽑힌 세 마리가 체력을 되찾고 빨라져요.', '뽑힌 세 마리', ''],
   storm: ['앞쪽에 있는 말 가운데 무작위로 다섯 마리까지 뽑혀서 필살기를 한꺼번에 써요. 원래 자기 필살기는 따로 남아요.', '필살기가 센 말', '맨 뒤로 처진 말'],
   flip: ['출발점이 새 결승선이 되고, 앞뒤 순서가 뒤집혀요. 선두보다 45m 넘게 뒤에 있던 말은 바뀐 걸 모르고 한동안 반대로 달려요.', '선두 바로 뒤에서 쫓던 말', '앞서가던 말'],
 };

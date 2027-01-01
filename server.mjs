@@ -11,6 +11,8 @@ const DATA = path.join(ROOT, 'data');
 const API = 'https://372.ro/api/trpc/stock.race.';
 const KEEP = ['id', 'raceDate', 'slot', 'status', 'closeAtMs', 'startAtMs', 'finishAtMs', 'course', 'seedHash', 'seedSecret', 'cancelReason', 'lineup', 'result'];
 
+const HIDE = new Set([2]); // 싣지 않는 경기 (일정이 바뀌어 취소된 시범 경기)
+
 async function api(name, input) {
   const arg = input === null ? { json: null, meta: { values: ['undefined'] } } : { json: input };
   const r = await fetch(`${API}${name}?batch=1&input=${encodeURIComponent(JSON.stringify({ 0: arg }))}`, { signal: AbortSignal.timeout(20000) });
@@ -30,11 +32,13 @@ export async function update() {
   const old = (await exists(file)) ? JSON.parse(await readFile(file, 'utf8')) : { races: [] };
   const ov = await api('overview', null);
   if (!Array.isArray(ov?.races) || !Array.isArray(ov?.finished)) throw new Error('overview 응답 형식이 달라졌어요');
-  const byId = new Map(old.races.map(r => [r.id, r]));
+  const byId = new Map(old.races.filter(r => !HIDE.has(r.id)).map(r => [r.id, r]));
   for (const r of [...ov.races, ...ov.finished]) {
-    if (!Number.isInteger(r.id)) continue;
+    if (!Number.isInteger(r.id) || HIDE.has(r.id)) continue;
     byId.set(r.id, { ...byId.get(r.id), ...Object.fromEntries(KEEP.filter(k => r[k] != null).map(k => [k, r[k]])) });
   }
+  // 정규 경기: 마권 판매가 시작된 뒤의 14시, 18시 경기. 사암증권이 시작 시각(regularSinceMs)을 알려주기 전에는 모두 시범 경기다.
+  for (const r of byId.values()) { if (r.slot < 3 && ov.regularSinceMs != null && r.startAtMs >= ov.regularSinceMs) r.regular = true; else delete r.regular; }
   for (const r of byId.values()) {
     const f = path.join(DATA, 'replay', r.id + '.json');
     if (r.status !== 'settled' || (await exists(f))) continue;
