@@ -103,3 +103,4 @@ footer{background:#e9e8e3;margin-top:44px;padding-block:22px;font-size:14px}foot
 
 #mf textarea{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:16px;line-height:1.6;border:1px solid #bdbbb2;border-radius:4px;background:#fff;padding:10px;margin-bottom:10px;resize:vertical}
 .both{display:grid;grid-template-columns:340px minmax(0,1fr);gap:18px;align-items:start}.recent{list-style:none;margin:0;padding:0}.recent a{display:flex;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px dashed #c6c4bb;overflow-wrap:anywhere}.recent .horse{width:48px;flex:none}.recent em{margin-left:auto;font-style:normal;font-weight:700;white-space:nowrap}#recent details{margin:0;padding:8px 12px}@media(max-width:860px){.both{grid-template-columns:minmax(0,1fr);gap:0}}
+.fan{margin:0;padding:6px 16px;background:#17171a;color:#fff;font-size:14px;line-height:1.5;text-align:center}.fan b{color:#f1cf7f}
