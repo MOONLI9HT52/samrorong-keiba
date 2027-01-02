@@ -38,6 +38,7 @@ export async function update() {
     byId.set(r.id, { ...byId.get(r.id), ...Object.fromEntries(KEEP.filter(k => r[k] != null).map(k => [k, r[k]])) });
   }
   // 정규 경기: 마권 판매가 시작된 뒤의 14시, 18시 경기. 사암증권이 시작 시각(regularSinceMs)을 알려주기 전에는 모두 시범 경기다.
+  for (const r of byId.values()) for (const h of r.lineup || []) delete h.winPpm; // 사암증권이 더는 공개하지 않는 예상 승률은 싣지 않는다
   for (const r of byId.values()) { if (r.slot < 3 && ov.regularSinceMs != null && r.startAtMs >= ov.regularSinceMs) r.regular = true; else delete r.regular; }
   for (const r of byId.values()) {
     const f = path.join(DATA, 'replay', r.id + '.json');
